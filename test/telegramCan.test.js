@@ -101,3 +101,12 @@ test('tinMaCan: SĐT thiếu số 0 được bù, đủ 3 phần mã - SĐT - t�
   assert.equal(tinMaCan('T071606', '937738788', 'Chị Lan'), '❤️ T071606 - 0937738788 - Chị Lan');
   assert.equal(tinMaCan('T071606', 937738788, ''), '❤️ T071606 - 0937738788');
 });
+
+// Quỹ thuê: phí môi giới đứng giữa mã căn và liên hệ.
+test('tinMaCan: quỹ thuê có phí môi giới giữa mã căn và liên hệ', () => {
+  assert.equal(tinMaCan('P0712B05', '963311689', 'A Hùng', 'Phí đủ'),
+    '❤️ P0712B05 - Phí đủ - 0963311689 - A Hùng');
+  assert.equal(tinMaCan('P0712B05', '0963311689', '', 'TV'), '❤️ P0712B05 - TV - 0963311689');
+  assert.equal(tinMaCan('P0712B05', '0963311689', 'A Hùng', ''), '❤️ P0712B05 - 0963311689 - A Hùng');
+  assert.equal(tinMaCan('P0712B05', '0963311689', 'A Hùng'), '❤️ P0712B05 - 0963311689 - A Hùng');
+});

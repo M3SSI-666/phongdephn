@@ -33,7 +33,8 @@ export default function TelegramModal({ item, message, onClose, showToast }) {
   const media = mediaTelegram(item?.Hinh_Anh);
   const maCan = maCanTelegram(item?.Ma_Can);   // mã trần, dùng cho chữ trong app
   // Cột số điện thoại tên khác nhau giữa hai bảng: Bán dùng SDT, Thuê dùng Lien_He.
-  const maCanGui = tinMaCan(item?.Ma_Can, item?.SDT || item?.Lien_He, item?.Ten_Chu);
+  // Phi_MG chỉ có ở quỹ thuê -> quỹ bán tự động không có phần phí môi giới.
+  const maCanGui = tinMaCan(item?.Ma_Can, item?.SDT || item?.Lien_He, item?.Ten_Chu, item?.Phi_MG);
   // Layout gửi RIÊNG một tin trước album ảnh — xem api/telegram.js.
   const layout = (item?.Layout || '').trim() ? anhCloudinary(item.Layout.trim(), RONG_ANH_TELEGRAM) : '';
   // Căn chưa nhập layout riêng thì gửi mặt bằng tòa có khoanh đỏ vị trí căn — đúng ảnh

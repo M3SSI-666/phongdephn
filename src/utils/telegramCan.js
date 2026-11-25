@@ -34,11 +34,14 @@ export function themSo0(sdt) {
 
 // "❤️ P110312A - 0971 524 525 - A Hoan". Mã căn LUÔN đứng đầu để tìm trong Telegram
 // vẫn khớp; phần nào trống thì bỏ hẳn, không để lại dấu gạch mồ côi.
-export function tinMaCan(maCan, sdt, tenChu) {
+// phiMg: phí môi giới — chỉ quỹ THUÊ có (cột Phí MG), đứng ngay sau mã căn:
+//   ❤️ P0712B05 - Phí đủ - 0963311689 - A Hùng
+// Quỹ bán không có cột này nên không truyền, dòng giữ nguyên như cũ.
+export function tinMaCan(maCan, sdt, tenChu, phiMg) {
   const ma = maCanTelegram(maCan);
   if (!ma) return '';
   // Ô SĐT hay chứa nhiều số xuống dòng — gộp lại một dòng, không thì tin vỡ bố cục.
-  const phan = [themSo0(sdt), tenChu]
+  const phan = [phiMg, themSo0(sdt), tenChu]
     .map(v => (v || '').toString().replace(/\s+/g, ' ').trim())
     .filter(Boolean);
   return [`${TIM} ${ma}`, ...phan].join(' - ');
