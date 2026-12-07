@@ -64,6 +64,20 @@ export function normalizeThietKe(val) {
   return m ? `${m[1]}PN` : s;
 }
 
+// Khoá so sánh thiết kế: 1PN, 1N, 1 PN, 1pn, 1 ngủ, 1 phòng ngủ… đều ra "1PN".
+// Sheet ghi lẫn lộn 1PN và 1N; so chữ thô thì lọc "1 phòng ngủ" bỏ sót mọi căn ghi 1N.
+// Không đọc ra số phòng ngủ (Studio, Duplex…) thì trả chữ hoa bỏ khoảng trắng để vẫn so được.
+export function khoaThietKe(val) {
+  const s = (val || '').toString().trim().toLowerCase().normalize('NFC');
+  const m = s.match(/^(\d+)\s*(pn|n|ngủ|ngu|phòng\s*ngủ|phong\s*ngu|br|bedroom)?$/);
+  if (m) return `${m[1]}PN`;
+  return s.toUpperCase().replace(/\s+/g, '');
+}
+
+export function khopThietKe(canTk, timTk) {
+  return khoaThietKe(canTk) === khoaThietKe(timTk);
+}
+
 // "TV" -> "Thu về", "BP" -> "Bao phí"; giữ nguyên phần còn lại.
 export function mapPhi(val) {
   const s = (val || '').toString().trim();

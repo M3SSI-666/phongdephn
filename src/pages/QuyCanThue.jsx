@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } fro
 import { useUser } from '@clerk/clerk-react';
 import { C } from '../utils/theme';
 import { fetchQuyCanThue, postQuyCanThue, fetchQuyCanThueCon, postQuyCanThueCon, parseThue, uploadToCloudinary, parseSearchQuery } from '../utils/api';
-import { normalizeThietKe, conKey, expectOf, STATUS_GRAY, STATUS_PAUSED, KHUNG_THUE, khungConTrong } from '../utils/quyCanShared';
+import { normalizeThietKe, khopThietKe, conKey, expectOf, STATUS_GRAY, STATUS_PAUSED, KHUNG_THUE, khungConTrong } from '../utils/quyCanShared';
 import XuatCanModal from '../components/XuatCanModal';
 import LoTrinhModal from '../components/LoTrinhModal';
 import { giaBaoKhach, DON_VI_THUE } from '../utils/giaBaoKhach';
@@ -489,7 +489,8 @@ function QuyCanThueInner({ overrideUserId, overrideRole, isViewAs = false } = {}
       if (aiFilter._exactMaCan) {
         return list.filter(it => (it.Ma_Can||'').toUpperCase().replace(/\s+/g,'') === aiFilter._exactMaCan);
       }
-      if (aiFilter.Thiet_Ke) list = list.filter(it => (it.Thiet_Ke||'').toUpperCase() === aiFilter.Thiet_Ke.toUpperCase());
+      // 1PN và 1N là một — so qua khoá chuẩn, không so chữ thô.
+      if (aiFilter.Thiet_Ke) list = list.filter(it => khopThietKe(it.Thiet_Ke, aiFilter.Thiet_Ke));
       if (aiFilter.Slot_Xe)  list = list.filter(it => (it.Slot_Xe||'Không') === aiFilter.Slot_Xe);
       if (aiFilter.Gia_Max != null) list = list.filter(it => { const g = parseGiaValue(it.Gia); return g == null || g <= aiFilter.Gia_Max; });
       if (aiFilter.Gia_Min != null) list = list.filter(it => { const g = parseGiaValue(it.Gia); return g == null || g >= aiFilter.Gia_Min; });
