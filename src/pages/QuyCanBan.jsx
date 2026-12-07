@@ -6,6 +6,7 @@ import {
   fetchQuyDapThong, postQuyDapThong, fetchQuyDapThongCon, postQuyDapThongCon,
   parseBan, uploadToCloudinary, parseSearchQuery,
 } from '../utils/api';
+import { fetchTelegramLog, xoaTinTelegram } from '../utils/api';
 import {
   normalizeThietKe, khopThietKe, mapPhi, phiBaoPhi, isDateSerialGia, conKey, expectOf,
   STATUS_GRAY, STATUS_PAUSED, INVEST_COLOR, KHUNG_BAN, khungConTrong,
@@ -286,6 +287,17 @@ function QuyCanBanInner({
 
   const [toast, setToast]           = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  // Nhóm Telegram đã đăng căn sắp xoá — chỉ đọc khi xoá ở BẢNG CON, để hộp xác nhận nói
+  // rõ sẽ xoá tin ở đâu. Xoá ở tab "Tất cả" không đụng Telegram.
+  const [teleSeXoa, setTeleSeXoa] = useState(null);   // null = đang đọc / không áp dụng
+  useEffect(() => {
+    setTeleSeXoa(null);
+    if (!deleteTarget?._fromCon || !deleteTarget.Ma_Can) return;
+    let huy = false;
+    fetchTelegramLog(deleteTarget.Ma_Can).then(ds => { if (!huy) setTeleSeXoa(Array.isArray(ds) ? ds : []); })
+      .catch(() => { if (!huy) setTeleSeXoa([]); });
+    return () => { huy = true; };
+  }, [deleteTarget]);
   const [dupTarget, setDupTarget]   = useState(null); // { existing, payload }
   const [lightbox, setLightbox]     = useState(null);
   // Ẩn căn theo trạng thái (mỗi checkbox độc lập).
@@ -956,7 +968,17 @@ function QuyCanBanInner({
       setSaving(true);
       const fromCon = !!deleteTarget._fromCon;
       await (fromCon ? postConFn : postFn)({ action: 'delete', _rowIndex: deleteTarget._rowIndex, ...expectOf(deleteTarget, fromCon) });
-      showToast('Đã xoá!');
+      // Xoá căn ở bảng con -> xoá luôn bài đăng Telegram của căn. Căn đã xoá xong thì
+      // Telegram hỏng cũng chỉ BÁO, không coi là xoá căn thất bại.
+      if (fromCon && teleSeXoa?.length) {
+        try {
+          const kq = await xoaTinTelegram(deleteTarget.Ma_Can);
+          const hong = kq.filter(k => !k.ok);
+          const ten = id => (teleSeXoa.find(t => t.Chat_Id === id)?.Ten_Nhom) || id;
+          if (hong.length) showToast(`Đã xoá căn. Telegram chưa xoá được ở: ${hong.map(k => `${ten(k.Chat_Id)} (${k.detail})`).join('; ')}`, 'error');
+          else showToast(`Đã xoá căn và tin trên ${kq.length} nhóm Telegram`);
+        } catch (e) { showToast(`Đã xoá căn, nhưng chưa xoá được tin Telegram: ${e.message}`, 'error'); }
+      } else showToast('Đã xoá!');
       setDeleteTarget(null);
       await (fromCon ? loadConData() : loadData());
     } catch(e) { onWriteError(e); }
@@ -1722,10 +1744,18 @@ function QuyCanBanInner({
             <div style={{ fontSize:16, fontWeight:600, marginBottom:12, color:C.text }}>Xác nhận xoá</div>
             <div style={{ fontSize:14, color:C.textMuted, marginBottom:20, lineHeight:1.5 }}>
               Xoá căn <strong>{deleteTarget.Ma_Can}</strong>? Hành động này không thể hoàn tác.
+              {deleteTarget._fromCon && (
+                <div style={{ marginTop:10, fontSize:13 }}>
+                  {teleSeXoa === null ? 'Đang kiểm tra tin đã đăng Telegram…'
+                    : teleSeXoa.length
+                      ? <>Kèm <strong style={{ color:C.error }}>xoá tin Telegram</strong> ở {teleSeXoa.length} nhóm: {teleSeXoa.map(t => t.Ten_Nhom).join(', ')}.</>
+                      : 'Căn này chưa đăng lên nhóm Telegram nào.'}
+                </div>
+              )}
             </div>
             <div style={{ display:'flex', gap:10, justifyContent:'flex-end' }}>
               <button onClick={() => setDeleteTarget(null)} style={st.cancelBtn} className="cb-btn">Huỷ</button>
-              <button onClick={confirmDelete} disabled={saving} style={{ ...st.saveBtn, background:C.error }} className="cb-btn">
+              <button onClick={confirmDelete} disabled={saving || (deleteTarget._fromCon && teleSeXoa === null)} style={{ ...st.saveBtn, background:C.error }} className="cb-btn">
                 {saving ? 'Đang xoá...' : 'Xoá'}
               </button>
             </div>

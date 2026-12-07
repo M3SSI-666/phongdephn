@@ -26,8 +26,11 @@ const NHOM_HEADERS = ['Ten_Nhom', 'Chat_Id'];
 // Khoá là cặp (Chat_Id, Ma_Can): đẩy lại cùng một căn vào cùng một nhóm thì đè message_id
 // mới lên, không đẻ thêm dòng.
 const LOG_SHEET   = 'Telegram_Log';
-const LOG_COLUMNS = 'A:D';
-const LOG_HEADERS = ['Chat_Id', 'Ma_Can', 'Message_Id', 'Ngay'];
+// Cột E (Tat_Ca_Id) thêm sau: mã MỌI tin của bài đăng (mặt bằng, ảnh, mã căn, thông tin),
+// cách nhau dấu phẩy — để xoá căn ở bảng con xoá được trọn bài. Dòng cũ không có cột E
+// thì chỉ còn mã tin thông tin ở cột C.
+const LOG_COLUMNS = 'A:E';
+const LOG_HEADERS = ['Chat_Id', 'Ma_Can', 'Message_Id', 'Ngay', 'Tat_Ca_Id'];
 
 // Token bot để SHEET RIÊNG, không nhét chung một dòng vào Telegram_Nhom: GET danh sách
 // nhóm trả cả sheet đó về cho trình duyệt, token nằm lẫn trong đó là lộ ngay.
@@ -74,6 +77,7 @@ export default async function handler(req, res) {
     if (req.method === 'POST') {
       if (laNhom)    return nhomPost(req, res, SHEET_ID, SERVICE_EMAIL, PRIVATE_KEY);
       if (laCauHinh) return cauHinhPost(req, res, SHEET_ID, SERVICE_EMAIL, PRIVATE_KEY);
+      if (laLog && req.body?.action === 'xoa') return xoaTinCan(req, res, SHEET_ID, SERVICE_EMAIL, PRIVATE_KEY);
       if (laLog)     return suaTin(req, res, SHEET_ID, SERVICE_EMAIL, PRIVATE_KEY);
       return guiCan(req, res, SHEET_ID, SERVICE_EMAIL, PRIVATE_KEY);
     }
@@ -111,6 +115,7 @@ async function guiCan(req, res, sheetId, email, key) {
   // mã mới (migrate_to_chat_id): đổi sang mã đó, gửi lại, và ghi mã mới vào danh sách
   // nhóm — để nhóm tự khỏi, không bắt người dùng đi dò mã mới.
   let chat = String(chatId);
+  const tatCaId = [];
   const guiVaoNhom = async (lam) => {
     let r = await lam(chat);
     if (!r.ok && r.maMoi && r.maMoi !== chat) {
@@ -120,6 +125,12 @@ async function guiCan(req, res, sheetId, email, key) {
       try { await doiChatIdNhom(sheetId, email, key, cu, chat); }
       catch (e) { console.error(`[telegram] khong luu duoc ma nhom moi: ${e.message}`); }
       r = await lam(chat);
+    }
+    // Gom mã MỌI tin vừa lên nhóm (mặt bằng, từng ảnh của album, mã căn, thông tin) để
+    // khi xoá căn ở bảng con xoá được trọn bài đăng, không sót mặt bằng hay ảnh.
+    if (r.ok) {
+      const kq = r.data?.result;
+      for (const m of Array.isArray(kq) ? kq : [kq]) if (m?.message_id) tatCaId.push(String(m.message_id));
     }
     return r;
   };
@@ -174,7 +185,7 @@ async function guiCan(req, res, sheetId, email, key) {
   const messageId = r.data?.result?.message_id;
   if (messageId && maCanLog) {
     try {
-      await ghiLog(sheetId, email, key, chat, maCanLog, String(messageId));
+      await ghiLog(sheetId, email, key, chat, maCanLog, String(messageId), tatCaId);
     } catch (e) {
       console.error(`[telegram] ghi nhat ky that bai: ${e.message}`);
     }
@@ -457,7 +468,7 @@ async function docLog(sheetId, token) {
   if (!r.ok) {
     const errText = await r.text();
     if (errText.includes('Unable to parse range')) {
-      await taoSheet(sheetId, token, LOG_SHEET, LOG_HEADERS, 'A1:D1');
+      await taoSheet(sheetId, token, LOG_SHEET, LOG_HEADERS, 'A1:E1');
       return [];
     }
     throw new Error(errText);
@@ -465,18 +476,28 @@ async function docLog(sheetId, token) {
   return (await r.json()).values || [];
 }
 
-async function ghiLog(sheetId, email, key, chatId, maCan, messageId) {
+async function ghiLog(sheetId, email, key, chatId, maCan, messageId, tatCaId = []) {
   const token = await getAccessToken(email, key, true);
   const rows = await docLog(sheetId, token);
   const ma = maCan.toUpperCase().trim();
   const idx = rows.findIndex((row, i) =>
     i > 0 && (row[0] || '').trim() === chatId && (row[1] || '').trim().toUpperCase() === ma);
-  const dong = [chatId, ma, messageId, new Date().toISOString().slice(0, 10)];
+  // Gửi lại cùng căn vào cùng nhóm thì GỘP mã tin cũ vào: bài đăng cũ vẫn nằm trên nhóm,
+  // xoá căn phải xoá cả nó.
+  const cu = idx !== -1 ? [rows[idx][2], ...String(rows[idx][4] || '').split(',')] : [];
+  const gop = [...new Set([...cu, ...tatCaId, messageId].map(x => String(x || '').trim()).filter(Boolean))];
+  const dong = [chatId, ma, messageId, new Date().toISOString().slice(0, 10), gop.join(',')];
+  if ((rows[0] || []).length < 5) {
+    await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${LOG_SHEET}!E1?valueInputOption=${WRITE_MODE}`, {
+      method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ values: [['Tat_Ca_Id']] }),
+    }).catch(() => {});
+  }
 
   if (idx !== -1) {
     // Đẩy lại cùng căn vào cùng nhóm -> đè message_id mới. Tin cũ vẫn nằm trên nhóm,
     // nhưng từ giờ "cập nhật" sẽ sửa tin mới nhất, đúng cái người ta đang nhìn.
-    await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${LOG_SHEET}!A${idx + 1}:D${idx + 1}?valueInputOption=${WRITE_MODE}`, {
+    await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${LOG_SHEET}!A${idx + 1}:E${idx + 1}?valueInputOption=${WRITE_MODE}`, {
       method: 'PUT',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ values: [dong] }),
@@ -488,6 +509,38 @@ async function ghiLog(sheetId, email, key, chatId, maCan, messageId) {
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ values: [dong] }),
   });
+}
+
+// Xoá MỌI bài đăng của một căn trên mọi nhóm — gọi khi xoá căn ở BẢNG CON (xoá ở tab
+// "Tất cả" thì không gọi). Bot chỉ xoá được tin của mình trong 48 giờ, trừ khi là admin
+// có quyền xoá tin. Nhóm nào xoá được thì dọn luôn dòng nhật ký; nhóm hỏng thì giữ dòng
+// để còn thử lại, và báo về cho người dùng.
+async function xoaTinCan(req, res, sheetId, email, key) {
+  const ma = String(req.body?.maCan || '').toUpperCase().trim();
+  if (!ma) return res.status(400).json({ error: 'Thiếu maCan' });
+  const TOKEN = (await docToken(sheetId, email, key)) || process.env.TELEGRAM_BOT_TOKEN;
+  if (!TOKEN) return res.status(500).json({ error: 'Chưa có token bot' });
+
+  const token = await getAccessToken(email, key, true);
+  const rows = await docLog(sheetId, token);
+  const ketQua = [];
+  for (let i = 1; i < rows.length; i++) {
+    const row = rows[i];
+    if (String(row[1] || '').trim().toUpperCase() !== ma) continue;
+    const chatId = String(row[0] || '').trim();
+    const ids = [...new Set([row[2], ...String(row[4] || '').split(',')]
+      .map(x => parseInt(String(x || '').trim(), 10)).filter(Number.isFinite))];
+    if (!chatId || !ids.length) continue;
+    const r = await goiTelegram(TOKEN, 'deleteMessages', { chat_id: chatId, message_ids: ids.slice(0, 100) });
+    ketQua.push({ Chat_Id: chatId, ok: r.ok, so: ids.length, cuChiCoTinChu: !row[4], detail: r.detail });
+    if (r.ok) {
+      await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${LOG_SHEET}!A${i + 1}:E${i + 1}?valueInputOption=${WRITE_MODE}`, {
+        method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ values: [['', '', '', '', '']] }),
+      });
+    }
+  }
+  return res.status(200).json({ ok: true, ketQua });
 }
 
 // Các nhóm mà MỘT căn đã được đăng, kèm tên nhóm để hiển thị cho người dùng.

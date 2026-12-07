@@ -481,6 +481,19 @@ export async function quetTelegramNhom() {
   return res.json();
 }
 
+// Xoá mọi bài đăng Telegram của một căn (gọi khi xoá căn ở BẢNG CON). Trả từng nhóm
+// xoá được hay không — bot không phải admin thì tin quá 48 giờ không xoá được.
+export async function xoaTinTelegram(maCan) {
+  const res = await fetch('/api/telegram?sheet=log', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sheet: 'log', action: 'xoa', maCan }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(d.error || `Xoá tin Telegram thất bại (${res.status})`);
+  return d.ketQua || [];
+}
+
 // Các nhóm mà một căn đã được đăng, kèm message_id để sửa đè.
 export async function fetchTelegramLog(maCan) {
   const res = await fetch(`/api/telegram?sheet=log&maCan=${encodeURIComponent(maCan)}&t=${Date.now()}`, { cache: 'no-store' });
