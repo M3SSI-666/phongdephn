@@ -1215,12 +1215,36 @@ function QuyCanBanInner({
   }
 
   function scrollToRow(maCan) {
-    const el = document.getElementById(`cb-row-${maCan}`);
-    if (!el) return;
+    // Tra theo khoá mã căn, không theo id thô: bảng chính và bảng con có thể ghi cùng mã
+    // khác hoa thường / khoảng trắng.
+    const k = conKey(maCan);
+    const el = document.getElementById(`cb-row-${maCan}`)
+      || [...document.querySelectorAll('tr[id^="cb-row-"]')].find(tr => conKey(tr.id.slice(7)) === k);
+    if (!el) return false;
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     el.classList.add('cb-row-highlight');
     setTimeout(() => el.classList.remove('cb-row-highlight'), 2000);
+    return true;
   }
+
+  // Nhảy qua lại bảng con <-> "Tất cả" và cuộn thẳng tới căn đang thao tác. Đổi bảng
+  // xong thì phải đợi bảng mới vẽ ra mới cuộn được, nên giữ mã căn chờ ở đây.
+  // Xoá bộ lọc tìm kiếm: đang lọc "2N hướng Nam" mà căn là 3N thì nhảy sang sẽ không thấy.
+  const [cuonCho, setCuonCho] = useState(null);
+  function nhayToi(tag, maCan) {
+    setTagMenuFor(null);
+    setAiFilter(null);
+    setActiveTag(tag);
+    setCuonCho({ maCan, lan: Date.now() });
+  }
+  useEffect(() => {
+    if (!cuonCho) return;
+    const id = setTimeout(() => {
+      if (!scrollToRow(cuonCho.maCan)) showToast(`Không thấy căn ${cuonCho.maCan} trong bảng này (có thể đang bị ẩn bởi ô "Ẩn đã bán/dừng").`, 'error');
+      setCuonCho(null);
+    }, 80);
+    return () => clearTimeout(id);
+  }, [cuonCho, activeTag]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div style={{ fontFamily: F, color: '#e2e8f0' }}>
@@ -1862,6 +1886,13 @@ function QuyCanBanInner({
                       onChange={() => setConTag(conRow || tagMenuFor, t)}
                       style={{ width:16, height:16, accentColor:'#38b274', cursor:'pointer' }} />
                     <span>{t}</span>
+                    {set.has(t) && (tagMenuFor._fromCon
+                      ? <button type="button" title="Về bảng Tất cả, tới đúng căn này"
+                          onClick={e => { e.preventDefault(); e.stopPropagation(); nhayToi(null, tagMenuFor.Ma_Can); }}
+                          style={{ marginLeft:'auto', background:'rgba(56,189,248,0.12)', color:'#38bdf8', border:'1px solid rgba(56,189,248,0.35)', borderRadius:8, padding:'3px 10px', fontSize:12, fontWeight:700, cursor:'pointer' }}>↩ Back</button>
+                      : <button type="button" title="Mở bảng con này, tới đúng căn này"
+                          onClick={e => { e.preventDefault(); e.stopPropagation(); nhayToi(t, tagMenuFor.Ma_Can); }}
+                          style={{ marginLeft:'auto', background:'rgba(56,178,116,0.14)', color:'#38b274', border:'1px solid rgba(56,178,116,0.4)', borderRadius:8, padding:'3px 10px', fontSize:12, fontWeight:700, cursor:'pointer' }}>Xem →</button>)}
                   </label>
                 ))}
               </div>
