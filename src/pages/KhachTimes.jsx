@@ -1,6 +1,7 @@
 import { Fragment, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
+import { useLaDienThoai } from '../utils/useLaDienThoai';
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -599,6 +600,7 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
   // Tìm kiếm/AI thì vẫn chặn: hai thứ đó chỉ sống tạm trong lúc gõ, kéo nhầm trong đó rồi
   // xoá ô tìm là không còn gì để lần lại đã đổi cái gì.
   const canDrag = !search.trim() && !aiFilter;
+  const dt = useLaDienThoai();   // điện thoại -> khách hiện dạng thẻ thay cho bảng
 
   // Tab Khách bán: ẩn cột/trường "Thời hạn" và "Ngày vào" vì không cần thiết.
   const isBanTab = activeSubTab === 'ban';
@@ -946,7 +948,8 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
     // Gần mép màn hình thì tự cuộn, để kéo được tới khách nằm ngoài màn hình.
     if (t.clientY < 90) window.scrollBy(0, -14);
     else if (t.clientY > window.innerHeight - 90) window.scrollBy(0, 14);
-    const tr = document.elementFromPoint(t.clientX, t.clientY)?.closest?.('tr[data-kt-row]');
+    // Dòng bảng (máy tính) hoặc thẻ khách (điện thoại) — cả hai mang data-kt-row.
+    const tr = document.elementFromPoint(t.clientX, t.clientY)?.closest?.('[data-kt-row]');
     if (!tr) return;
     const ri = Number(tr.getAttribute('data-kt-row'));
     if (touchOverRef.current !== ri) { touchOverRef.current = ri; setDragOverIndex(ri); }
@@ -1581,8 +1584,90 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
           />
         )}
 
+        {/* Điện thoại: mỗi khách một thẻ thay cho bảng nhiều cột. Máy tính giữ bảng. */}
+        {dt && !taskMode && !loading && !error && !(isMindMapTab && viewMode === 'mindmap') && (
+          <div>
+            {filtered.length === 0 ? (
+              <div style={{ ...s.emptyTd, padding: '30px 10px', textAlign: 'center' }}>{items.length === 0 ? 'Chưa có khách hàng nào' : 'Không tìm thấy kết quả'}</div>
+            ) : filtered.map((item, i) => {
+              const nhan = nhomTheoPhongNgu ? nhanNhomPhongNgu(item.Phong_Ngu) : null;
+              const moDai = nhan !== null && (i === 0 || nhanNhomPhongNgu(filtered[i - 1].Phong_Ngu) !== nhan);
+              const sdt = String(item.SDT || '').trim();
+              const goiDuoc = /\d{8,}/.test(sdt.replace(/\D/g, ''));
+              const chip = (t, mau) => t ? <span style={{ ...s.ktChip, ...(mau ? { color: mau } : {}) }}>{t}</span> : null;
+              return (
+                <Fragment key={item._rowIndex}>
+                  {moDai && <div style={{ ...s.nhomLabel, display: 'block', textAlign: 'center', padding: '8px 0 6px' }}>{nhan}</div>}
+                  <div data-kt-row={item._rowIndex} style={{
+                    ...s.ktThe,
+                    ...(dragRowIndex === item._rowIndex ? { opacity: 0.4 } : {}),
+                    ...(dragOverIndex === item._rowIndex && dragRowIndex !== item._rowIndex ? { boxShadow: `inset 0 3px 0 0 ${C.primary}` } : {}),
+                  }}>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      {/* Tay nắm kéo đổi vị trí — cùng logic chạm như bảng */}
+                      <div
+                        style={{ ...s.ktTayNam, color: canDrag ? '#8a9bb8' : '#3a3f52', touchAction: canDrag ? 'none' : 'auto' }}
+                        onTouchStart={canDrag ? () => onHandleTouchStart(item._rowIndex) : undefined}
+                        onTouchMove={canDrag ? onHandleTouchMove : undefined}
+                        onTouchEnd={canDrag ? () => handleDrop(touchOverRef.current) : undefined}
+                        onTouchCancel={() => { setDragRowIndex(null); setDragOverIndex(null); }}
+                      >&#9776;</div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                          <span style={{ fontWeight: 800, fontSize: 15, whiteSpace: 'pre-line', ...(item.Mau_KH ? { background: item.Mau_KH, color: '#fff', padding: '1px 8px', borderRadius: 6 } : {}) }}>
+                            {item.Ten_Zalo || '(chưa có tên)'}
+                          </span>
+                          <span style={getNhuCauBadgeStyle(item.Nhu_Cau)}>{item.Nhu_Cau || '-'}</span>
+                        </div>
+                        <div style={s.ktDong}>
+                          {sdt && (goiDuoc
+                            ? <a href={`tel:${sdt.replace(/[^\d+]/g, '')}`} style={{ ...s.ktChip, color: '#38bdf8', textDecoration: 'none' }}>📞 {sdt}</a>
+                            : chip(sdt))}
+                          {chip(item.Phong_Ngu && `${item.Phong_Ngu}${/^\d+$/.test(item.Phong_Ngu) ? 'PN' : ''}`)}
+                          {!isHomestayTab && chip(item.Dien_Tich)}
+                          {isBanTab && chip(item.Tang && `Tầng ${item.Tang}`)}
+                          {isBanTab && chip(item.Ban_Cong && `BC ${item.Ban_Cong}`)}
+                          {isBanTab && chip(item.Cua && `Cửa ${item.Cua}`)}
+                          {!isHomestayTab && chip(item.Noi_That)}
+                          {!isHomestayTab && chip(item.Slot_Xe && `Slot ${item.Slot_Xe}`)}
+                          {isHomestayTab && chip(khuOf(item), khuMau[khuOf(item)] || KHU_MAU[0])}
+                        </div>
+                        <div style={s.ktDong}>
+                          {chip(item.Tai_Chinh && `💰 ${item.Tai_Chinh}`, '#34D399')}
+                          {!isBanTab && chip(item.Thoi_Han_Thue && `Thuê ${item.Thoi_Han_Thue}`)}
+                          {!isBanTab && chip(item.Ngay_Vao && `${isHomestayTab ? 'In' : 'Vào'} ${item.Ngay_Vao}`)}
+                          {isHomestayTab && chip(item.Check_Out && `Out ${item.Check_Out}`)}
+                          {isHomestayTab && chip(item.Coc && `Cọc ${item.Coc}`)}
+                          {isHomestayTab && chip(item.Coc_Host && `Cọc host ${item.Coc_Host}`)}
+                          {isHomestayTab && chip(item.Chu_Can && `Host ${item.Chu_Can}`)}
+                          {isHomestayTab && chip(item.Thu_Ve && `Thu về ${item.Thu_Ve}`, '#38b274')}
+                        </div>
+                        {item.Can_Tu_Van && <div style={s.ktChu}>{item.Can_Tu_Van}</div>}
+                        {item.Ghi_Chu && <div style={{ ...s.ktChu, color: '#a3e635' }}>{item.Ghi_Chu}</div>}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8 }}>
+                          <select
+                            className="kt-inline-select"
+                            value={item.Trang_Thai || ''}
+                            onChange={(e) => inlineUpdate(item, 'Trang_Thai', e.target.value)}
+                            style={{ ...getTrangThaiSelectStyle(item.Trang_Thai), flex: 1, minWidth: 0, padding: '7px 8px' }}
+                          >
+                            {trangThaiOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                          </select>
+                          <button onClick={() => openEdit(item)} style={s.ktNut} title="Sửa">&#9998;</button>
+                          <button onClick={() => setDeleteTarget(item)} style={{ ...s.ktNut, color: '#f87171' }} title="Xoá">&#128465;</button>
+                        </div>
+                        {item.Ngay_PS && <div style={{ fontSize: 10.5, color: '#6b7a94', marginTop: 5 }}>Phát sinh {item.Ngay_PS}</div>}
+                      </div>
+                    </div>
+                  </div>
+                </Fragment>
+              );
+            })}
+          </div>
+        )}
+
         {/* Table */}
-        {!taskMode && !loading && !error && !(isMindMapTab && viewMode === 'mindmap') && (
+        {!dt && !taskMode && !loading && !error && !(isMindMapTab && viewMode === 'mindmap') && (
           <div className="kt-table-wrap" style={s.tableWrap}>
             <table style={s.table}>
               <thead>
@@ -2406,6 +2491,13 @@ const s = {
   // Dải phân cách theo dòng căn (1N, 2N...) — cùng kiểu với dải chia theo tòa ở Quỹ Căn.
   nhomHeader: { background: '#EF4444', padding: '7px 0', textAlign: 'center', borderTop: '1px solid rgba(255,255,255,0.18)', borderBottom: '1px solid rgba(255,255,255,0.18)' },
   nhomLabel: { fontWeight: 700, fontSize: 13, color: '#fff', letterSpacing: 3, textTransform: 'uppercase' },
+  // Thẻ khách trên điện thoại
+  ktThe:    { background: '#181b27', border: '1px solid #2d3240', borderRadius: 12, padding: '10px 10px 9px 6px', marginBottom: 8, color: '#e2e8f0' },
+  ktTayNam: { width: 26, flexShrink: 0, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: 2, fontSize: 18, userSelect: 'none' },
+  ktDong:   { display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 5 },
+  ktChip:   { fontSize: 11.5, fontWeight: 700, color: '#cbd5e1', background: '#22263a', border: '1px solid #2d3240', borderRadius: 6, padding: '1px 7px' },
+  ktChu:    { marginTop: 5, fontSize: 12, color: '#94a3b8', lineHeight: 1.45, whiteSpace: 'pre-line' },
+  ktNut:    { minWidth: 40, padding: '7px 10px', borderRadius: 8, border: '1px solid #2d3240', background: '#22263a', color: '#cbd5e1', fontSize: 14, cursor: 'pointer' },
   actionBtn: { background: 'none', border: 'none', cursor: 'pointer', fontSize: 16, padding: '4px 6px', borderRadius: 6, transition: 'background 0.12s', color: '#8a9bb8' },
   deleteBtn: { color: C.error },
   moveBtn: { fontSize: 10, padding: '1px 5px', color: '#34d399', lineHeight: 1 },
