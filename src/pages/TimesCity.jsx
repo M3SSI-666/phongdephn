@@ -75,7 +75,12 @@ function TimesCityApp() {
     style.textContent = `
       .tc-main-tab { cursor: pointer; transition: all 0.2s; border: none; font-family: ${F}; }
       .tc-main-tab:hover { opacity: 0.85; }
-      .tc-tabs-row { scrollbar-width: none; }
+      .tc-tabs-row, .cuon-ngang { scrollbar-width: none; }
+      .cuon-ngang::-webkit-scrollbar { display: none; }
+      @media (max-width: 767px) {
+        /* Hàng nút / thẻ vuốt ngang: giữ nguyên cỡ từng nút, không bóp chữ xuống dòng. */
+        .cuon-ngang > * { flex-shrink: 0; white-space: nowrap; }
+      }
       .tc-tabs-row::-webkit-scrollbar { display: none; }
       @media (max-width: 767px) {
         .tc-tabs-row { gap: 4px !important; padding-top: 6px !important; }

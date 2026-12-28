@@ -1208,8 +1208,9 @@ function QuyCanBanInner({
 
   return (
     <div style={{ fontFamily: F, color: '#e2e8f0' }}>
-      <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:16, gap:12, flexWrap:'wrap' }}>
-        <div style={{ display:'flex', gap:8, alignItems:'center' }}>
+      <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom: dt ? 10 : 16, gap: dt ? 8 : 12, flexWrap:'wrap' }}>
+        {/* Điện thoại: hàng nút một dòng, vuốt ngang — không vỡ thành 3–4 dòng chiếm nửa màn hình. */}
+        <div className="cuon-ngang" style={{ display:'flex', gap:8, alignItems:'center', ...(dt ? { width:'100%', overflowX:'auto', flexWrap:'nowrap' } : {}) }}>
           {canEdit && <button onClick={openAdd} style={st.addBtn} className="cb-btn">+ Thêm Căn</button>}
           {canEditMain && <button onClick={() => setShowImport(true)} style={st.importBtn} className="cb-btn" title="Import bảng hàng công ty">⬇ Import</button>}
           <button onClick={loadData} disabled={loading} style={st.reloadBtn} className="cb-btn" title="Tải lại">
@@ -1239,7 +1240,7 @@ function QuyCanBanInner({
         </div>
         {/* Import Log — bên phải header */}
         <div style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap', flex:1, justifyContent:'flex-end' }}>
-          {importLog.length > 0 && (
+          {!dt && importLog.length > 0 && (
             <>
               <span style={{ fontSize:10, color:'#8a9bb8', fontWeight:600, textTransform:'uppercase', letterSpacing:'0.4px', whiteSpace:'nowrap' }}>📋</span>
               {importLog.slice(0,3).map((e,i) => (
@@ -1276,8 +1277,8 @@ function QuyCanBanInner({
       </div>
 
       {/* Bảng hàng con (tag) — kho riêng của từng user */}
-      <div style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap', marginBottom:12 }}>
-        <span style={{ fontSize:12, color:'#8a9bb8', fontWeight:700, whiteSpace:'nowrap' }}>Bảng con:</span>
+      <div className="cuon-ngang" style={{ display:'flex', alignItems:'center', gap:6, flexWrap: dt ? 'nowrap' : 'wrap', overflowX: dt ? 'auto' : undefined, marginBottom:12 }}>
+        {!dt && <span style={{ fontSize:12, color:'#8a9bb8', fontWeight:700, whiteSpace:'nowrap' }}>Bảng con:</span>}
         <button onClick={() => setActiveTag(null)} style={activeTag === null ? st.tagChipActive : st.tagChip}>Tất cả</button>
         {allTags.map((t, i) => (
           <button key={t}
@@ -1306,7 +1307,7 @@ function QuyCanBanInner({
           </button>
         ))}
         <button onClick={addCustomTag} style={{ ...st.tagChip, borderStyle:'dashed', color:'#38b274' }}>+ Thẻ</button>
-        <span style={{ fontSize:11, color:'#6b7a94', marginLeft:4 }}>kéo để sắp lại · nháy đúp để đổi tên · chuột phải để xoá</span>
+        {!dt && <span style={{ fontSize:11, color:'#6b7a94', marginLeft:4 }}>kéo để sắp lại · nháy đúp để đổi tên · chuột phải để xoá</span>}
       </div>
 
       {/* AI Search */}
