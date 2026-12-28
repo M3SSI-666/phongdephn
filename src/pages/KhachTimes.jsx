@@ -931,6 +931,27 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
     return full;
   }, [tabRows]);
 
+  // ── Kéo thả bằng NGÓN TAY (điện thoại) ──
+  // Kéo thả HTML5 (draggable/onDragStart) không chạy trên màn hình cảm ứng, nên điện
+  // thoại không đổi được vị trí khách. Ô ☰ nghe thêm sự kiện chạm: giữ và kéo, dòng dưới
+  // ngón tay là chỗ thả, nhả tay thì dùng lại đúng handleDrop như trên máy tính.
+  const touchOverRef = useRef(null);
+  const onHandleTouchStart = useCallback((rowIndex) => {
+    touchOverRef.current = rowIndex;
+    setDragRowIndex(rowIndex);
+  }, []);
+  const onHandleTouchMove = useCallback((e) => {
+    const t = e.touches[0];
+    if (!t) return;
+    // Gần mép màn hình thì tự cuộn, để kéo được tới khách nằm ngoài màn hình.
+    if (t.clientY < 90) window.scrollBy(0, -14);
+    else if (t.clientY > window.innerHeight - 90) window.scrollBy(0, 14);
+    const tr = document.elementFromPoint(t.clientX, t.clientY)?.closest?.('tr[data-kt-row]');
+    if (!tr) return;
+    const ri = Number(tr.getAttribute('data-kt-row'));
+    if (touchOverRef.current !== ri) { touchOverRef.current = ri; setDragOverIndex(ri); }
+  }, []);
+
   const handleDrop = useCallback((targetRowIndex) => {
     setDragOverIndex(null);
     if (dragRowIndex == null || dragRowIndex === targetRowIndex) {
@@ -1593,6 +1614,7 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                     )}
                     <tr
                       className="kt-row"
+                      data-kt-row={item._rowIndex}
                       style={{
                         ...s.tr,
                         ...(dragRowIndex === item._rowIndex ? { opacity: 0.4 } : {}),
@@ -1603,10 +1625,14 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                       onDrop={canDrag ? (e) => { e.preventDefault(); handleDrop(item._rowIndex); } : undefined}
                     >
                       <td
-                        style={{ ...s.td, textAlign: 'center', padding: '8px 2px', cursor: canDrag ? 'grab' : 'not-allowed', color: canDrag ? '#8a9bb8' : '#3a3f52', userSelect: 'none' }}
+                        style={{ ...s.td, textAlign: 'center', padding: '8px 2px', cursor: canDrag ? 'grab' : 'not-allowed', color: canDrag ? '#8a9bb8' : '#3a3f52', userSelect: 'none', touchAction: canDrag ? 'none' : 'auto', fontSize: 18 }}
                         draggable={canDrag}
                         onDragStart={canDrag ? (e) => { setDragRowIndex(item._rowIndex); e.dataTransfer.effectAllowed = 'move'; } : undefined}
                         onDragEnd={() => { setDragRowIndex(null); setDragOverIndex(null); }}
+                        onTouchStart={canDrag ? () => onHandleTouchStart(item._rowIndex) : undefined}
+                        onTouchMove={canDrag ? onHandleTouchMove : undefined}
+                        onTouchEnd={canDrag ? () => handleDrop(touchOverRef.current) : undefined}
+                        onTouchCancel={() => { setDragRowIndex(null); setDragOverIndex(null); }}
                         title={canDrag ? 'Kéo để đổi thứ tự' : 'Xoá ô tìm kiếm để kéo sắp xếp'}
                       >
                         &#9776;
