@@ -991,6 +991,8 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
       ...EMPTY_FORM,
       Ngay_PS: getTodayStr(),
       Nhu_Cau: currentSubTab.nhuCau,
+      // Khách Homestay gần như toàn liên hệ qua Zalo -> điền sẵn, khác thì tự sửa.
+      SDT: currentSubTab.nhuCau === 'Homestay' ? 'Zalo' : '',
       // Đang lọc theo 1 khu thì khách mới mặc định vào đúng khu đó — thêm xong mà khách
       // biến mất khỏi màn hình vì rơi vào khu khác là hành vi khó hiểu.
       Khu_Vuc: activeSubTab === 'homestay' ? (activeKhu || KHU_MAC_DINH) : '',
@@ -1759,9 +1761,21 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                 <label style={s.fieldLabel}>Phòng ngủ</label>
                 <select value={form.Phong_Ngu} onChange={(e) => updateForm('Phong_Ngu', e.target.value)} style={s.fieldInput}>
                   <option value="">-- Chọn --</option>
-                  {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={`${n}`}>{n}</option>)}
-                  <option value="Đập thông">Đập thông</option>
-                  <option value="Shophouse">Shophouse</option>
+                  {form.Nhu_Cau === 'Homestay' ? (
+                    // Homestay chỉ có Studio đến 4 ngủ. Khách cũ đã ghi giá trị khác thì vẫn hiện,
+                    // không thì mở sửa là ô tự trống và lưu đè mất.
+                    <>
+                      {['Studio', '1', '2', '3', '4'].map((n) => <option key={n} value={n}>{n}</option>)}
+                      {form.Phong_Ngu && !['Studio', '1', '2', '3', '4'].includes(form.Phong_Ngu) &&
+                        <option value={form.Phong_Ngu}>{form.Phong_Ngu}</option>}
+                    </>
+                  ) : (
+                    <>
+                      {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={`${n}`}>{n}</option>)}
+                      <option value="Đập thông">Đập thông</option>
+                      <option value="Shophouse">Shophouse</option>
+                    </>
+                  )}
                 </select>
               </div>
 
