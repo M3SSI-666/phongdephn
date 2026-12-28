@@ -114,16 +114,21 @@ export default function ZaloShareModal({ item, message, onClose, showToast }) {
 
   async function gui() {
     if (dangGui) return;
-    if (!tepGui.length && !chepTin) return showToast('Chưa chọn gì để gửi', 'error');
+    if (!tepGui.length && !(chepTin && tin.trim())) return showToast('Chưa chọn gì để gửi', 'error');
     setDangGui(true);
     try {
-      // Chép TRƯỚC, trong cùng lần chạm — iPhone chặn chép sau khi đã mở bảng chia sẻ.
-      if (chepTin && tin.trim()) await chep(tin);
-      if (!tepGui.length) { showToast('Đã chép thông tin — dán vào Zalo'); onClose(); return; }
+      // Tick "Gửi kèm thông tin" -> thông tin đi CÙNG ảnh trong một lần chia sẻ. Vẫn chép
+      // ngầm vào bộ nhớ tạm làm dự phòng (chép trước, trong cùng lần chạm — iPhone chặn chép
+      // sau khi bảng chia sẻ đã mở): bản Zalo nào lỡ bỏ phần chữ thì vẫn dán được.
+      const kemTin = chepTin && tin.trim();
+      if (kemTin) await chep(tin);
 
       if (coChiaSe) {
-        await navigator.share({ files: tepGui });
-        showToast(chepTin ? 'Đã gửi ảnh — nhấn giữ ô chat Zalo để dán thông tin' : 'Đã mở chia sẻ ảnh');
+        await navigator.share({ ...(tepGui.length ? { files: tepGui } : {}), ...(kemTin ? { text: tin } : {}) });
+        showToast(kemTin ? 'Đã gửi ảnh kèm thông tin' : 'Đã mở chia sẻ ảnh');
+        onClose();
+      } else if (!tepGui.length) {
+        showToast('Đã chép thông tin — dán vào Zalo');
         onClose();
       } else {
         // Máy tính: bảng chia sẻ thường không có Zalo PC -> tải ảnh về để kéo thả vào Zalo.
@@ -159,7 +164,7 @@ export default function ZaloShareModal({ item, message, onClose, showToast }) {
           anhFiles === null ? 'đang tải…' : (coVideo ? 'không gửi video' : ''))}
         {nhan(guiMatBang, setGuiMatBang, 'Mặt bằng khoanh đỏ',
           mbFile === undefined ? 'đang tải…' : mbFile === null ? 'căn này chưa có mặt bằng' : '')}
-        {nhan(chepTin, setChepTin, 'Chép thông tin', 'để dán vào Zalo sau khi gửi ảnh')}
+        {nhan(chepTin, setChepTin, 'Gửi kèm thông tin', 'gửi cùng ảnh')}
 
         <textarea value={tin} onChange={e => setTin(e.target.value)} rows={7} style={s.tin} />
         <button onClick={async () => { if (await chep(tin)) showToast('Đã chép thông tin'); }} style={s.phuBtn}>
@@ -170,11 +175,12 @@ export default function ZaloShareModal({ item, message, onClose, showToast }) {
 
         <button onClick={gui} disabled={dangGui || dangTai} style={{ ...s.guiBtn, opacity: dangGui || dangTai ? 0.55 : 1 }}>
           {dangTai ? '⏳ Đang chuẩn bị ảnh…' : dangGui ? 'Đang mở…'
-            : coChiaSe ? `📤 Gửi ${tepGui.length} ảnh sang Zalo` : `⬇ Tải ${tepGui.length} ảnh về máy`}
+            : coChiaSe ? `📤 Gửi ${tepGui.length ? `${tepGui.length} ảnh` : ''}${tepGui.length && chepTin ? ' + ' : ''}${chepTin ? 'thông tin' : ''} sang Zalo`
+            : `⬇ Tải ${tepGui.length} ảnh về máy`}
         </button>
         <div style={s.ghiChu}>
           Bấm gửi → chọn <b>Zalo</b> → chọn khách/nhóm.
-          {chepTin && ' Sau đó nhấn giữ ô chat → Dán để gửi thông tin.'}
+          {chepTin && ' Thông tin đi kèm ảnh; nếu Zalo không hiện chữ thì nhấn giữ ô chat → Dán (đã chép sẵn).'}
           {!coChiaSe && ' Máy này không có bảng chia sẻ (thường là máy tính): ảnh sẽ được tải về để kéo thả vào Zalo.'}
         </div>
       </div>
