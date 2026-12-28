@@ -1,0 +1,198 @@
+import { useState, useEffect, useRef } from 'react';
+import { veKhoanhDo } from '../utils/matBangTruc';
+import { anhCloudinary } from '../utils/anhCloudinary';
+import { laVideoUrl, RONG_ANH_TELEGRAM } from '../utils/telegramCan';
+
+const F = "'Quicksand', 'Nunito', 'Segoe UI', sans-serif";
+
+/**
+ * Gửi một căn sang Zalo qua BẢNG CHIA SẺ của điện thoại — không qua Telegram, không bot.
+ *
+ * Telegram -> Zalo chuyển tiếp nhiều ảnh hay hỏng; ở đây ảnh đi thẳng như ảnh trong máy.
+ * Mặc định chỉ gửi ảnh căn; mặt bằng khoanh đỏ và chép thông tin là tuỳ chọn tích thêm.
+ *
+ * Zalo thường bỏ phần chữ đi kèm ảnh chia sẻ từ app khác, nên thông tin được CHÉP vào bộ
+ * nhớ tạm để dán vào ô chat — chắc ăn hơn gửi kèm.
+ *
+ * iPhone chỉ cho mở bảng chia sẻ ngay trong lần chạm nút; tải ảnh xong mới mở là bị chặn.
+ * Vì vậy ảnh được tải SẴN khi hộp vừa mở, nút gửi chỉ sáng khi đã tải xong.
+ */
+export default function ZaloShareModal({ item, message, onClose, showToast }) {
+  const maCan = (item?.Ma_Can || '').toString().toUpperCase().trim();
+  const anhUrls = (item?.Hinh_Anh || '').toString().split(',').map(u => u.trim())
+    .filter(u => u && !laVideoUrl(u)).map(u => anhCloudinary(u, RONG_ANH_TELEGRAM));
+  const coVideo = (item?.Hinh_Anh || '').toString().split(',').some(u => u.trim() && laVideoUrl(u.trim()));
+
+  const [guiAnh, setGuiAnh] = useState(true);
+  const [guiMatBang, setGuiMatBang] = useState(false);
+  const [chepTin, setChepTin] = useState(false);
+  const [tin, setTin] = useState(message || '');
+
+  const [anhFiles, setAnhFiles] = useState(null);     // null = đang tải
+  const [mbFile, setMbFile] = useState(undefined);    // undefined = đang tải, null = không có
+  const [loiTai, setLoiTai] = useState('');
+  const [dangGui, setDangGui] = useState(false);
+  const huy = useRef(false);
+
+  useEffect(() => () => { huy.current = true; }, []);
+
+  // Tải sẵn ảnh căn thành tệp.
+  useEffect(() => {
+    let xong = false;
+    (async () => {
+      try {
+        const files = await Promise.all(anhUrls.map(async (u, i) => {
+          const r = await fetch(u);
+          if (!r.ok) throw new Error(`ảnh ${i + 1} HTTP ${r.status}`);
+          const b = await r.blob();
+          const duoi = (b.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+          return new File([b], `${maCan}-${i + 1}.${duoi}`, { type: b.type || 'image/jpeg' });
+        }));
+        if (!xong) setAnhFiles(files);
+      } catch (e) {
+        if (!xong) { setAnhFiles([]); setLoiTai(`Không tải được ảnh: ${e.message}`); }
+      }
+    })();
+    return () => { xong = true; };
+  }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Tải sẵn mặt bằng khoanh đỏ (ảnh Layout nhập tay nếu có, không thì tự vẽ).
+  useEffect(() => {
+    let xong = false;
+    (async () => {
+      try {
+        let dataUrl = '';
+        const layout = (item?.Layout || '').trim();
+        if (layout) {
+          const b = await (await fetch(anhCloudinary(layout, RONG_ANH_TELEGRAM))).blob();
+          if (!xong) setMbFile(new File([b], `${maCan}-mat-bang.jpg`, { type: b.type || 'image/jpeg' }));
+          return;
+        }
+        dataUrl = await veKhoanhDo(item?.Ma_Can);
+        if (!dataUrl) { if (!xong) setMbFile(null); return; }
+        const b = await (await fetch(dataUrl)).blob();
+        if (!xong) setMbFile(new File([b], `${maCan}-mat-bang.jpg`, { type: 'image/jpeg' }));
+      } catch { if (!xong) setMbFile(null); }
+    })();
+    return () => { xong = true; };
+  }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const dangTai = anhFiles === null || (guiMatBang && mbFile === undefined);
+  const tepGui = [
+    ...(guiMatBang && mbFile ? [mbFile] : []),
+    ...(guiAnh && anhFiles ? anhFiles : []),
+  ];
+  // Chỉ dùng bảng chia sẻ trên ĐIỆN THOẠI / máy tính bảng. Chrome trên Windows cũng có bảng
+  // chia sẻ nhưng không có Zalo PC trong đó -> máy tính thì tải ảnh về để kéo thả.
+  const laDienThoai = typeof navigator !== 'undefined'
+    && (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+  const coChiaSe = laDienThoai && !!navigator.canShare
+    && (tepGui.length ? navigator.canShare({ files: tepGui }) : true);
+
+  async function chep(txt) {
+    try { await navigator.clipboard.writeText(txt); return true; }
+    catch {
+      const ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    }
+  }
+
+  function taiVeMay(files) {
+    for (const f of files) {
+      const url = URL.createObjectURL(f);
+      const a = document.createElement('a');
+      a.href = url; a.download = f.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+  }
+
+  async function gui() {
+    if (dangGui) return;
+    if (!tepGui.length && !chepTin) return showToast('Chưa chọn gì để gửi', 'error');
+    setDangGui(true);
+    try {
+      // Chép TRƯỚC, trong cùng lần chạm — iPhone chặn chép sau khi đã mở bảng chia sẻ.
+      if (chepTin && tin.trim()) await chep(tin);
+      if (!tepGui.length) { showToast('Đã chép thông tin — dán vào Zalo'); onClose(); return; }
+
+      if (coChiaSe) {
+        await navigator.share({ files: tepGui });
+        showToast(chepTin ? 'Đã gửi ảnh — nhấn giữ ô chat Zalo để dán thông tin' : 'Đã mở chia sẻ ảnh');
+        onClose();
+      } else {
+        // Máy tính: bảng chia sẻ thường không có Zalo PC -> tải ảnh về để kéo thả vào Zalo.
+        taiVeMay(tepGui);
+        showToast(`Đã tải ${tepGui.length} ảnh về máy${chepTin ? ' và chép thông tin' : ''} — kéo thả vào Zalo`);
+        onClose();
+      }
+    } catch (e) {
+      // Người dùng tự đóng bảng chia sẻ thì không phải lỗi.
+      if (e?.name !== 'AbortError') showToast(`Chia sẻ thất bại: ${e.message}`, 'error');
+    } finally {
+      if (!huy.current) setDangGui(false);
+    }
+  }
+
+  const nhan = (on, set, text, them) => (
+    <label style={s.opt}>
+      <input type="checkbox" checked={on} onChange={e => set(e.target.checked)} style={s.chk} />
+      <span style={{ fontWeight: 700 }}>{text}</span>
+      {them && <span style={s.phu}>{them}</span>}
+    </label>
+  );
+
+  return (
+    <div style={s.overlay} onClick={dangGui ? undefined : onClose}>
+      <div style={s.box} onClick={e => e.stopPropagation()}>
+        <div style={s.header}>
+          <span style={{ fontWeight: 800, fontSize: 15 }}>📤 Gửi {maCan} sang Zalo</span>
+          <button onClick={onClose} style={s.x} disabled={dangGui}>✕</button>
+        </div>
+
+        {nhan(guiAnh, setGuiAnh, `Ảnh căn (${anhUrls.length})`,
+          anhFiles === null ? 'đang tải…' : (coVideo ? 'không gửi video' : ''))}
+        {nhan(guiMatBang, setGuiMatBang, 'Mặt bằng khoanh đỏ',
+          mbFile === undefined ? 'đang tải…' : mbFile === null ? 'căn này chưa có mặt bằng' : '')}
+        {nhan(chepTin, setChepTin, 'Chép thông tin', 'để dán vào Zalo sau khi gửi ảnh')}
+
+        <textarea value={tin} onChange={e => setTin(e.target.value)} rows={7} style={s.tin} />
+        <button onClick={async () => { if (await chep(tin)) showToast('Đã chép thông tin'); }} style={s.phuBtn}>
+          📋 Chép thông tin
+        </button>
+
+        {loiTai && <div style={s.loi}>{loiTai}</div>}
+
+        <button onClick={gui} disabled={dangGui || dangTai} style={{ ...s.guiBtn, opacity: dangGui || dangTai ? 0.55 : 1 }}>
+          {dangTai ? '⏳ Đang chuẩn bị ảnh…' : dangGui ? 'Đang mở…'
+            : coChiaSe ? `📤 Gửi ${tepGui.length} ảnh sang Zalo` : `⬇ Tải ${tepGui.length} ảnh về máy`}
+        </button>
+        <div style={s.ghiChu}>
+          Bấm gửi → chọn <b>Zalo</b> → chọn khách/nhóm.
+          {chepTin && ' Sau đó nhấn giữ ô chat → Dán để gửi thông tin.'}
+          {!coChiaSe && ' Máy này không có bảng chia sẻ (thường là máy tính): ảnh sẽ được tải về để kéo thả vào Zalo.'}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const s = {
+  overlay: { position:'fixed', inset:0, background:'rgba(0,0,0,0.5)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:2100, padding:16, fontFamily:F },
+  box:     { background:'#1a1d2e', border:'1px solid #3a3f52', borderRadius:14, padding:18, width:440, maxWidth:'100%', maxHeight:'90vh', overflowY:'auto', color:'#e2e8f0' },
+  header:  { display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:12 },
+  x:       { background:'none', border:'none', color:'#8a9bb8', fontSize:18, cursor:'pointer', fontFamily:F },
+  opt:     { display:'flex', alignItems:'center', gap:10, padding:'10px 8px', borderRadius:8, cursor:'pointer', fontSize:14 },
+  chk:     { width:18, height:18, accentColor:'#0068ff', cursor:'pointer' },
+  phu:     { marginLeft:'auto', fontSize:11.5, color:'#8a9bb8' },
+  tin:     { width:'100%', boxSizing:'border-box', marginTop:8, padding:10, background:'#141726', border:'1px solid #2a2f45', borderRadius:8, color:'#cbd5e1', fontSize:13, lineHeight:1.6, fontFamily:F, resize:'vertical' },
+  phuBtn:  { marginTop:6, padding:'7px 12px', borderRadius:8, border:'1.5px solid #3a3f52', background:'#22263a', color:'#e2e8f0', fontSize:12.5, fontWeight:700, cursor:'pointer', fontFamily:F },
+  loi:     { marginTop:10, fontSize:12, color:'#f87171' },
+  guiBtn:  { width:'100%', marginTop:14, padding:'12px 14px', borderRadius:10, border:'none', background:'#0068ff', color:'#fff', fontSize:14.5, fontWeight:800, cursor:'pointer', fontFamily:F },
+  ghiChu:  { marginTop:10, fontSize:11.5, color:'#8a9bb8', lineHeight:1.6 },
+};

@@ -9,6 +9,7 @@ import LoTrinhModal from '../components/LoTrinhModal';
 import { giaBaoKhach, DON_VI_THUE } from '../utils/giaBaoKhach';
 import { dongXuatCan, xuatDanhSach } from '../utils/xuatCan';
 import TelegramModal from '../components/TelegramModal';
+import ZaloShareModal from '../components/ZaloShareModal';
 import TelegramSettingsModal from '../components/TelegramSettingsModal';
 import { parseBangCon, joinBangCon, validateTagName, doiTenTrongBangCon } from '../utils/conTagState';
 import { doiViTri } from '../utils/doiViTri';
@@ -352,6 +353,7 @@ function QuyCanThueInner({ overrideUserId, overrideRole, isViewAs = false } = {}
   const [keoThe, setKeoThe] = useState(null);   // chỉ số thẻ đang cầm
   const [tagMenuFor, setTagMenuFor] = useState(null); // item đang mở popover gắn tag
   const [telegramFor, setTelegramFor] = useState(null);
+  const [zaloFor, setZaloFor] = useState(null);   // căn đang gửi sang Zalo qua bảng chia sẻ
   const [chonMode, setChonMode] = useState(false);       // bật cột tích chọn
   // MẢNG chứ không phải Set: thứ tự tick là thứ tự xuất ra, nên phải giữ được thứ tự.
   const [daChon, setDaChon] = useState([]); // _rowIndex các căn đang chọn, theo thứ tự tick
@@ -1477,6 +1479,7 @@ function QuyCanThueInner({ overrideUserId, overrideRole, isViewAs = false } = {}
                         <button onClick={() => copySalesInfo(item)} style={{...st.actionBtn, color:'#F59E0B'}} title="Copy thông tin gửi Sales">&#128188;</button>
                         <button onClick={() => copyCustomerInfo(item)} style={{...st.actionBtn, color:C.primary}} title="Copy thông tin gửi khách">&#128203;</button>
                         <button onClick={() => setTelegramFor(item)} style={{...st.actionBtn, color:'#38bdf8'}} title="Gửi sang nhóm Telegram">&#9992;</button>
+                        <button onClick={() => setZaloFor(item)} style={{...st.actionBtn, color:'#0068ff', fontWeight:900, fontSize:11}} title="Gửi ảnh sang Zalo (bảng chia sẻ điện thoại)">Zalo</button>
                         <button onClick={() => setTagMenuFor({ ...item, _fromCon: viewingCon })} style={{...st.actionBtn, color: (viewingCon ? parseBangCon(item.Bang_Con).length : conKeySet.has(conKey(item.Ma_Can))) ? '#38b274' : undefined}} title={viewingCon ? 'Sửa bảng con' : 'Chuyển vào bảng con'}>&#127991;</button>
                         {canEdit && <button onClick={() => openEdit(item)} style={st.actionBtn} title="Sửa">&#9998;</button>}
                         {canEdit && <button onClick={() => setDeleteTarget({ ...item, _fromCon: viewingCon })} style={{...st.actionBtn, color:C.error}} title="Xoá">&#128465;</button>}
@@ -1767,6 +1770,15 @@ function QuyCanThueInner({ overrideUserId, overrideRole, isViewAs = false } = {}
           text={xuatText}
           soCan={daChon.length}
           onClose={() => setXuatText(null)}
+          showToast={showToast}
+        />
+      )}
+
+      {zaloFor && (
+        <ZaloShareModal
+          item={zaloFor}
+          message={buildCustomerMessage(zaloFor)}
+          onClose={() => setZaloFor(null)}
           showToast={showToast}
         />
       )}
