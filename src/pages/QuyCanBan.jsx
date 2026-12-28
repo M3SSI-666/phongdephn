@@ -6,7 +6,6 @@ import {
   fetchQuyDapThong, postQuyDapThong, fetchQuyDapThongCon, postQuyDapThongCon,
   parseBan, uploadToCloudinary, parseSearchQuery,
 } from '../utils/api';
-import { fetchTelegramLog, xoaTinTelegram } from '../utils/api';
 import {
   normalizeThietKe, khopThietKe, mapPhi, phiBaoPhi, isDateSerialGia, conKey, expectOf,
   STATUS_GRAY, STATUS_PAUSED, INVEST_COLOR, KHUNG_BAN, khungConTrong,
@@ -15,9 +14,7 @@ import XuatCanModal from '../components/XuatCanModal';
 import LoTrinhModal from '../components/LoTrinhModal';
 import { giaBaoKhach, DON_VI_BAN } from '../utils/giaBaoKhach';
 import { dongXuatCan, xuatDanhSach } from '../utils/xuatCan';
-import TelegramModal from '../components/TelegramModal';
 import ZaloShareModal from '../components/ZaloShareModal';
-import TelegramSettingsModal from '../components/TelegramSettingsModal';
 import { parseBangCon, joinBangCon, validateTagName, doiTenTrongBangCon } from '../utils/conTagState';
 import { doiViTri } from '../utils/doiViTri';
 import { maCanTrucMatch, maCanTangInRange, normalizeTruc, tangToNumber, numberToTang, parseMaCan } from '../utils/maCan';
@@ -209,8 +206,8 @@ const TABLE_HEADERS = [
   'Ngày Update', 'Mã Căn', 'Thiết Kế', 'DT', 'Slot Xe',
   'Hướng BC', 'Giá', 'Giá Nét', 'Tr/m²', 'Phí', 'SDT', 'Tên Chủ', 'Ảnh', 'Layout', 'Nguồn', 'Ghi Chú', '',
 ];
-// Cột cuối là 5 nút thao tác (copy / Telegram / tag / sửa / xoá), mỗi nút ~28px nên cần
-// ~148. Trước là 104 — đủ cho 4 nút, nhưng thêm nút Telegram thì nút xoá bị cắt mất một
+// Cột cuối là các nút thao tác (Zalo / tag / sửa / xoá), mỗi nút ~28px. Rộng ~148 từ hồi
+// còn nút Telegram và nút copy gửi khách; để dư cho chữ "Zalo" khỏi bị cắt mất một
 // nửa. Phần thêm vào lấy đúng từ cột Ghi Chú để bảng không rộng thêm.
 const COL_WIDTHS = [92, 100, 72, 66, 76, 80, 72, 80, 80, 110, 100, 110, 100, 70, 80, 276, 148];
 
@@ -288,17 +285,6 @@ function QuyCanBanInner({
 
   const [toast, setToast]           = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
-  // Nhóm Telegram đã đăng căn sắp xoá — chỉ đọc khi xoá ở BẢNG CON, để hộp xác nhận nói
-  // rõ sẽ xoá tin ở đâu. Xoá ở tab "Tất cả" không đụng Telegram.
-  const [teleSeXoa, setTeleSeXoa] = useState(null);   // null = đang đọc / không áp dụng
-  useEffect(() => {
-    setTeleSeXoa(null);
-    if (!deleteTarget?._fromCon || !deleteTarget.Ma_Can) return;
-    let huy = false;
-    fetchTelegramLog(deleteTarget.Ma_Can).then(ds => { if (!huy) setTeleSeXoa(Array.isArray(ds) ? ds : []); })
-      .catch(() => { if (!huy) setTeleSeXoa([]); });
-    return () => { huy = true; };
-  }, [deleteTarget]);
   const [dupTarget, setDupTarget]   = useState(null); // { existing, payload }
   const [lightbox, setLightbox]     = useState(null);
   // Ẩn căn theo trạng thái (mỗi checkbox độc lập).
@@ -324,15 +310,13 @@ function QuyCanBanInner({
   }, [KHOA_THE]);
   const [keoThe, setKeoThe] = useState(null);   // chỉ số thẻ đang cầm
   const [tagMenuFor, setTagMenuFor] = useState(null);
-  const [telegramFor, setTelegramFor] = useState(null);
   const [zaloFor, setZaloFor] = useState(null);   // căn đang gửi sang Zalo qua bảng chia sẻ
   const [chonMode, setChonMode] = useState(false);       // bật cột tích chọn
   // MẢNG chứ không phải Set: thứ tự tick là thứ tự xuất ra, nên phải giữ được thứ tự.
   const [daChon, setDaChon] = useState([]); // _rowIndex các căn đang chọn, theo thứ tự tick
-  const [xuatText, setXuatText] = useState(null);        // chuỗi đã dựng -> mở hộp Xuất căn // căn đang chọn nhóm Telegram để gửi
+  const [xuatText, setXuatText] = useState(null);        // chuỗi đã dựng -> mở hộp Xuất căn
   const [loTrinh, setLoTrinh] = useState(null);          // các căn mở hộp Lộ trình xem nhà
   const [xoaNhieu, setXoaNhieu] = useState(false);       // mở hộp xác nhận xoá hàng loạt
-  const [showTelegram, setShowTelegram] = useState(false); // hộp cấu hình Telegram
   const toastTimer                  = useRef(null);
 
   useEffect(() => {
@@ -970,17 +954,7 @@ function QuyCanBanInner({
       setSaving(true);
       const fromCon = !!deleteTarget._fromCon;
       await (fromCon ? postConFn : postFn)({ action: 'delete', _rowIndex: deleteTarget._rowIndex, ...expectOf(deleteTarget, fromCon) });
-      // Xoá căn ở bảng con -> xoá luôn bài đăng Telegram của căn. Căn đã xoá xong thì
-      // Telegram hỏng cũng chỉ BÁO, không coi là xoá căn thất bại.
-      if (fromCon && teleSeXoa?.length) {
-        try {
-          const kq = await xoaTinTelegram(deleteTarget.Ma_Can);
-          const hong = kq.filter(k => !k.ok);
-          const ten = id => (teleSeXoa.find(t => t.Chat_Id === id)?.Ten_Nhom) || id;
-          if (hong.length) showToast(`Đã xoá căn. Telegram chưa xoá được ở: ${hong.map(k => `${ten(k.Chat_Id)} (${k.detail})`).join('; ')}`, 'error');
-          else showToast(`Đã xoá căn và tin trên ${kq.length} nhóm Telegram`);
-        } catch (e) { showToast(`Đã xoá căn, nhưng chưa xoá được tin Telegram: ${e.message}`, 'error'); }
-      } else showToast('Đã xoá!');
+      showToast('Đã xoá!');
       setDeleteTarget(null);
       await (fromCon ? loadConData() : loadData());
     } catch(e) { onWriteError(e); }
@@ -1137,25 +1111,6 @@ function QuyCanBanInner({
     setXuatText(xuatDanhSach(ten, dong));
   }
 
-  async function copyCustomerInfo(item) {
-    const msg = buildCustomerMessage(item);
-    try {
-      await navigator.clipboard.writeText(msg);
-      showToast(`Đã copy thông tin căn ${item.Ma_Can} — dán vào tin nhắn gửi khách`);
-    } catch {
-      // Fallback khi clipboard API bị chặn (http/không có quyền).
-      const ta = document.createElement('textarea');
-      ta.value = msg;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); showToast(`Đã copy thông tin căn ${item.Ma_Can}`); }
-      catch { showToast('Không copy được, vui lòng thử lại', 'error'); }
-      document.body.removeChild(ta);
-    }
-  }
-
   // Modal ghi thẳng cả 3 bảng (Thuê / Bán / Đập Thông) từ 1 file; ở đây chỉ nạp lại
   // bảng đang mở. Hai bảng kia tự fetch khi user chuyển tab (TimesCity chỉ mount 1 trang).
   const handleImportDone = useCallback(async (res) => {
@@ -1257,9 +1212,6 @@ function QuyCanBanInner({
           <button onClick={loadData} disabled={loading} style={st.reloadBtn} className="cb-btn" title="Tải lại">
             {loading ? '...' : '↻'}
           </button>
-          {/* Cấu hình Telegram — token bot + danh sách nhóm. Chỉ admin: đây là cấu hình
-              dùng chung của cả công ty, không phải tùy chỉnh của từng người. */}
-          {canEditMain && <button onClick={() => setShowTelegram(true)} style={st.telegramBtn} className="cb-btn" title="Cấu hình Telegram">✈ Telegram</button>}
           <button onClick={() => { setChonMode(v => !v); setDaChon([]); }}
             style={chonMode ? st.chonBtnOn : st.chonBtn} className="cb-btn"
             title="Chọn căn để xuất danh sách">☑ Chọn căn</button>
@@ -1508,8 +1460,6 @@ function QuyCanBanInner({
                       <td style={{...st.td, textAlign:'center', fontSize:12, background: rowBg}}>{item.Nguon}</td>
                       <td style={{...st.td, textAlign:'left', fontSize:12, color:'#94a3b8', background: rowBg}}>{item.Ghi_Chu}</td>
                       <td style={{...st.td, textAlign:'center', whiteSpace:'nowrap', borderRight:'none', background: rowBg}}>
-                        <button onClick={() => copyCustomerInfo(item)} style={{...st.actionBtn, color:C.primary}} title="Copy thông tin gửi khách">&#128203;</button>
-                        <button onClick={() => setTelegramFor(item)} style={{...st.actionBtn, color:'#38bdf8'}} title="Gửi sang nhóm Telegram">&#9992;</button>
                         <button onClick={() => setZaloFor(item)} style={{...st.actionBtn, color:'#0068ff', fontWeight:900, fontSize:11}} title="Gửi ảnh sang Zalo (bảng chia sẻ điện thoại)">Zalo</button>
                         <button onClick={() => setTagMenuFor({ ...item, _fromCon: viewingCon })} style={{...st.actionBtn, color: (viewingCon ? parseBangCon(item.Bang_Con).length : conKeySet.has(conKey(item.Ma_Can))) ? '#38b274' : undefined}} title={viewingCon ? 'Sửa bảng con' : 'Chuyển vào bảng con'}>&#127991;</button>
                         {canEdit && <button onClick={() => openEdit(item)} style={st.actionBtn} title="Sửa">&#9998;</button>}
@@ -1771,18 +1721,10 @@ function QuyCanBanInner({
             <div style={{ fontSize:16, fontWeight:600, marginBottom:12, color:C.text }}>Xác nhận xoá</div>
             <div style={{ fontSize:14, color:C.textMuted, marginBottom:20, lineHeight:1.5 }}>
               Xoá căn <strong>{deleteTarget.Ma_Can}</strong>? Hành động này không thể hoàn tác.
-              {deleteTarget._fromCon && (
-                <div style={{ marginTop:10, fontSize:13 }}>
-                  {teleSeXoa === null ? 'Đang kiểm tra tin đã đăng Telegram…'
-                    : teleSeXoa.length
-                      ? <>Kèm <strong style={{ color:C.error }}>xoá tin Telegram</strong> ở {teleSeXoa.length} nhóm: {teleSeXoa.map(t => t.Ten_Nhom).join(', ')}.</>
-                      : 'Căn này chưa đăng lên nhóm Telegram nào.'}
-                </div>
-              )}
             </div>
             <div style={{ display:'flex', gap:10, justifyContent:'flex-end' }}>
               <button onClick={() => setDeleteTarget(null)} style={st.cancelBtn} className="cb-btn">Huỷ</button>
-              <button onClick={confirmDelete} disabled={saving || (deleteTarget._fromCon && teleSeXoa === null)} style={{ ...st.saveBtn, background:C.error }} className="cb-btn">
+              <button onClick={confirmDelete} disabled={saving} style={{ ...st.saveBtn, background:C.error }} className="cb-btn">
                 {saving ? 'Đang xoá...' : 'Xoá'}
               </button>
             </div>
@@ -1855,22 +1797,6 @@ function QuyCanBanInner({
           item={zaloFor}
           message={buildCustomerMessage(zaloFor)}
           onClose={() => setZaloFor(null)}
-          showToast={showToast}
-        />
-      )}
-
-      {telegramFor && (
-        <TelegramModal
-          item={telegramFor}
-          message={buildCustomerMessage(telegramFor)}
-          onClose={() => setTelegramFor(null)}
-          showToast={showToast}
-        />
-      )}
-
-      {showTelegram && (
-        <TelegramSettingsModal
-          onClose={() => setShowTelegram(false)}
           showToast={showToast}
         />
       )}
@@ -2165,7 +2091,6 @@ const st = {
   chonBtnOn:  { padding:'9px 16px', border:'1.5px solid #38b274', borderRadius:10, background:'rgba(56,178,116,0.15)', color:'#38b274', fontSize:13, fontWeight:700, cursor:'pointer', fontFamily:F, whiteSpace:'nowrap' },
   chonPhuBtn: { padding:'9px 14px', border:'1.5px solid #3a3f52', borderRadius:10, background:'transparent', color:'#cbd5e1', fontSize:12.5, fontWeight:700, cursor:'pointer', fontFamily:F, whiteSpace:'nowrap' },
   xuatBtn:    { padding:'9px 16px', border:'none', borderRadius:10, background:C.gradient, color:'#fff', fontSize:13, fontWeight:700, cursor:'pointer', fontFamily:F, whiteSpace:'nowrap' },
-  telegramBtn: { padding:'9px 16px', border:'1.5px solid #38bdf8', borderRadius:10, background:'transparent', color:'#38bdf8', fontSize:13, fontWeight:700, cursor:'pointer', fontFamily:F, whiteSpace:'nowrap' },
   importBtn:   { background:'#22263a', color:C.primaryLight, border:'1.5px solid #3a3f52', borderRadius:10, padding:'10px 16px', fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:F, whiteSpace:'nowrap' },
   reloadBtn:   { background:'#22263a', border:'1.5px solid #3a3f52', borderRadius:10, width:40, height:40, fontSize:20, color:C.primary, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', fontWeight:700, fontFamily:F },
   searchInput: { width:'100%', padding:'10px 36px', border:'1.5px solid #3a3f52', borderRadius:10, fontSize:13, fontFamily:F, outline:'none', background:'#1e2130', color:'#e2e8f0', boxSizing:'border-box' },
