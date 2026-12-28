@@ -80,6 +80,19 @@ function TimesCityApp() {
       @media (max-width: 767px) {
         /* Hàng nút / thẻ vuốt ngang: giữ nguyên cỡ từng nút, không bóp chữ xuống dòng. */
         .cuon-ngang > * { flex-shrink: 0; white-space: nowrap; }
+
+        /* Hộp thêm/sửa căn & khách: toàn màn hình, một cột. */
+        div:has(> .ct-modal-content), div:has(> .cb-modal-content), div:has(> .kt-modal-content) { padding: 0 !important; }
+        .ct-modal-content, .cb-modal-content, .kt-modal-content {
+          width: 100% !important; height: 100dvh; max-height: 100dvh !important; border-radius: 0 !important;
+        }
+        .ct-modal-content [style*="grid-template-columns: 1fr 1fr"],
+        .cb-modal-content [style*="grid-template-columns: 1fr 1fr"],
+        .kt-modal-content [style*="grid-template-columns: 1fr 1fr"] { grid-template-columns: 1fr !important; }
+        /* iPhone tự phóng to trang khi chạm ô nhập chữ nhỏ hơn 16px. */
+        .ct-modal-content input, .ct-modal-content select, .ct-modal-content textarea,
+        .cb-modal-content input, .cb-modal-content select, .cb-modal-content textarea,
+        .kt-modal-content input, .kt-modal-content select, .kt-modal-content textarea { font-size: 16px !important; }
       }
       .tc-tabs-row::-webkit-scrollbar { display: none; }
       @media (max-width: 767px) {
