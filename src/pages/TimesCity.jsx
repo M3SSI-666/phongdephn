@@ -14,7 +14,6 @@ const QuyCanThueContent   = theoTen(() => import('./QuyCanThue'),   'QuyCanThueC
 const QuyCanBanContent    = theoTen(() => import('./QuyCanBan'),    'QuyCanBanContent');
 const QuyDapThongContent  = theoTen(() => import('./QuyCanBan'),    'QuyDapThongContent');
 const QuyShophouseContent = theoTen(() => import('./QuyShophouse'), 'QuyShophouseContent');
-const QuyHomestayContent  = theoTen(() => import('./QuyHomestay'),  'QuyHomestayContent');
 const DataCanContent      = theoTen(() => import('./DataCan'),      'DataCanContent');
 
 const F = "'Quicksand', 'Nunito', 'Segoe UI', sans-serif";
@@ -25,7 +24,6 @@ const TABS = [
   { key: 'ban',       label: 'Quỹ Căn Bán' },
   { key: 'dapthong',  label: 'Quỹ Đập Thông' },
   { key: 'shophouse', label: 'Quỹ Shophouse' },
-  { key: 'homestay',  label: 'Quỹ Homestay' },
   { key: 'data',      label: 'Data', adminOnly: true },
 ];
 
@@ -140,7 +138,6 @@ function TimesCityApp() {
         {activeTab === 'ban'       && <QuyCanBanContent    overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
         {activeTab === 'dapthong'  && <QuyDapThongContent  overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
         {activeTab === 'shophouse' && <QuyShophouseContent overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
-        {activeTab === 'homestay'  && <QuyHomestayContent  overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
         {activeTab === 'data' && isAdmin && <DataCanContent />}
         </Suspense>
       </div>

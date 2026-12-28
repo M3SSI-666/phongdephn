@@ -311,30 +311,6 @@ export async function postQuyShophouse(payload) {
   return res.json();
 }
 
-// ============ Quỹ Homestay ============
-export async function fetchQuyHomestay(userId, role, isViewAs = false) {
-  const params = new URLSearchParams({ t: Date.now() });
-  if (userId) params.set('userId', userId);
-  if (role)   params.set('role', role);
-  if (isViewAs) params.set('viewAs', '1');
-  const res = await fetch(`/api/quyhomestay?${params}`, { cache: 'no-store' });
-  if (!res.ok) throw new Error('Fetch quy homestay failed');
-  return res.json();
-}
-
-export async function postQuyHomestay(payload) {
-  const res = await fetch('/api/quyhomestay', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || `Action failed (${res.status})`);
-  }
-  return res.json();
-}
-
 // ============ Khach Times City ============
 export async function fetchKhachTimes(userId, role, isViewAs = false) {
   const params = new URLSearchParams({ t: Date.now() });
