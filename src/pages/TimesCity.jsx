@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useUser, useClerk } from '@clerk/clerk-react';
 import { C } from '../utils/theme';
 import { setClientRole } from '../utils/api';
+import { useLaDienThoai } from '../utils/useLaDienThoai';
 
 // Mỗi tab tách thành một gói JS riêng, MỞ TAB NÀO MỚI TẢI TAB ĐÓ. Bản trước gói hết
 // vào một file 2,7 MB — trong đó 1,8 MB là dataCan.json (9.300 căn) chỉ tab "Data" của
@@ -18,14 +19,16 @@ const DataCanContent      = theoTen(() => import('./DataCan'),      'DataCanCont
 
 const F = "'Quicksand', 'Nunito', 'Segoe UI', sans-serif";
 
+// ngan: tên tab trên điện thoại — tên đầy đủ làm hàng tab tràn khỏi màn hình.
 const TABS = [
-  { key: 'khach',     label: 'Khách hàng' },
-  { key: 'thue',      label: 'Quỹ Căn Thuê' },
-  { key: 'ban',       label: 'Quỹ Căn Bán' },
-  { key: 'dapthong',  label: 'Quỹ Đập Thông' },
-  { key: 'shophouse', label: 'Quỹ Shophouse' },
-  { key: 'data',      label: 'Data', adminOnly: true },
+  { key: 'khach',     label: 'Khách hàng',    ngan: 'Khách' },
+  { key: 'thue',      label: 'Quỹ Căn Thuê',  ngan: 'Thuê' },
+  { key: 'ban',       label: 'Quỹ Căn Bán',   ngan: 'Bán' },
+  { key: 'dapthong',  label: 'Quỹ Đập Thông', ngan: 'Đập thông' },
+  { key: 'shophouse', label: 'Quỹ Shophouse', ngan: 'Shophouse' },
+  { key: 'data',      label: 'Data',          ngan: 'Data', adminOnly: true },
 ];
+const KHOA_TAB = 'phongdephn.tab';
 
 const ROLE_LABEL = { admin:'Admin', staff:'User', viewer:'Chỉ xem', pending:'Chờ duyệt' };
 const ROLE_COLOR = { admin:'#9F7AEA', staff:'#38b274', viewer:'#63b3ed', pending:'#F6AD55' };
@@ -40,7 +43,15 @@ function TimesCityApp() {
   const [searchParams] = useSearchParams();
   const { user } = useUser();
   const { signOut } = useClerk();
-  const [activeTab, setActiveTab] = useState('khach');
+  // Nhớ tab đang mở trên máy này: mở app lại là về đúng chỗ đang làm, không phải bấm lại.
+  const [activeTab, setActiveTabRaw] = useState(() => {
+    try { return localStorage.getItem(KHOA_TAB) || 'khach'; } catch { return 'khach'; }
+  });
+  const setActiveTab = (k) => {
+    setActiveTabRaw(k);
+    try { localStorage.setItem(KHOA_TAB, k); } catch { /* chế độ ẩn danh */ }
+  };
+  const dt = useLaDienThoai();
 
   const role = user?.publicMetadata?.role || 'staff';
   const isAdmin = role === 'admin';
@@ -53,6 +64,8 @@ function TimesCityApp() {
   const effectiveUserId = viewAsId || user?.id;
 
   const visibleTabs = TABS.filter((t) => !t.adminOnly || isAdmin);
+  // Tab đã nhớ mà người này không được xem (vd Data của admin) -> về Khách.
+  const tabHienTai = visibleTabs.some(t => t.key === activeTab) ? activeTab : 'khach';
 
   // Gắn role vào mọi POST quỹ căn (server chặn ghi bảng hàng công ty nếu không phải admin).
   useEffect(() => { setClientRole(role); }, [role]);
@@ -62,9 +75,11 @@ function TimesCityApp() {
     style.textContent = `
       .tc-main-tab { cursor: pointer; transition: all 0.2s; border: none; font-family: ${F}; }
       .tc-main-tab:hover { opacity: 0.85; }
-      @media (max-width: 640px) {
-        .tc-tabs-row { gap: 6px !important; }
-        .tc-main-tab { padding: 10px 16px !important; font-size: 13px !important; }
+      .tc-tabs-row { scrollbar-width: none; }
+      .tc-tabs-row::-webkit-scrollbar { display: none; }
+      @media (max-width: 767px) {
+        .tc-tabs-row { gap: 4px !important; padding-top: 6px !important; }
+        .tc-main-tab { padding: 9px 14px !important; font-size: 13px !important; white-space: nowrap; flex-shrink: 0; }
       }
     `;
     document.head.appendChild(style);
@@ -75,11 +90,11 @@ function TimesCityApp() {
     <div style={s.root}>
       {/* Header */}
       <div style={s.header}>
-        <div style={s.headerInner}>
+        <div style={{ ...s.headerInner, ...(dt ? { padding:'8px 12px' } : {}) }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div>
-              <div style={s.headerTitle}>Times City</div>
-              <div style={s.headerSub}>Quản lý bất động sản Times City</div>
+              <div style={{ ...s.headerTitle, ...(dt ? { fontSize:16 } : {}) }}>Times City</div>
+              {!dt && <div style={s.headerSub}>Quản lý bất động sản Times City</div>}
             </div>
           </div>
           <div style={{ display:'flex', gap:8, alignItems:'center' }}>
@@ -92,7 +107,7 @@ function TimesCityApp() {
               }}>{ROLE_LABEL[role]}</span>
             )}
             {/* Tên user */}
-            {user && <span style={{ fontSize:12, color:'#8a9bb8' }}>{user.firstName || user.primaryEmailAddress?.emailAddress}</span>}
+            {user && !dt && <span style={{ fontSize:12, color:'#8a9bb8' }}>{user.firstName || user.primaryEmailAddress?.emailAddress}</span>}
             {/* Admin Dashboard */}
             {isAdmin && (
               <button onClick={() => navigate('/admin-dashboard')} style={{ ...s.iconBtn, fontSize:16 }} title="Quản lý users">⚙️</button>
@@ -122,23 +137,23 @@ function TimesCityApp() {
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
               className="tc-main-tab"
-              style={{ ...s.mainTab, ...(activeTab === tab.key ? s.mainTabActive : {}) }}
+              style={{ ...s.mainTab, ...(tabHienTai === tab.key ? s.mainTabActive : {}) }}
             >
-              {tab.label}
+              {dt ? tab.ngan : tab.label}
             </button>
           ))}
         </div>
       </div>
 
       {/* Content */}
-      <div style={s.content}>
+      <div style={{ ...s.content, ...(dt ? { padding:'10px 8px' } : {}) }}>
         <Suspense fallback={<div style={s.dangTaiTab}>Đang tải...</div>}>
-        {activeTab === 'khach'     && <KhachTimesContent overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
-        {activeTab === 'thue'      && <QuyCanThueContent   overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
-        {activeTab === 'ban'       && <QuyCanBanContent    overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
-        {activeTab === 'dapthong'  && <QuyDapThongContent  overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
-        {activeTab === 'shophouse' && <QuyShophouseContent overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
-        {activeTab === 'data' && isAdmin && <DataCanContent />}
+        {tabHienTai === 'khach'     && <KhachTimesContent overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
+        {tabHienTai === 'thue'      && <QuyCanThueContent   overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
+        {tabHienTai === 'ban'       && <QuyCanBanContent    overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
+        {tabHienTai === 'dapthong'  && <QuyDapThongContent  overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
+        {tabHienTai === 'shophouse' && <QuyShophouseContent overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
+        {tabHienTai === 'data' && isAdmin && <DataCanContent />}
         </Suspense>
       </div>
     </div>
