@@ -4,6 +4,7 @@ import { useUser } from '@clerk/clerk-react';
 import { C } from '../utils/theme';
 import { fetchKhachTimes, postKhachTimes, fetchKhachTimesKhu, postKhachTimesKhu, fetchTasks, postTask } from '../utils/api';
 import { sapXepTask, keoTask, thuTuTiepTheo } from '../utils/taskOrder';
+import { useGiuDeKeo } from '../utils/useGiuDeKeo';
 // Dùng lại nguyên validator của thẻ bảng con bên Quỹ Căn (đã có unit test ở
 // test/conTagState.test.js: chặn tên rỗng, dấu phẩy, đầu = + - @, trùng không phân biệt
 // hoa thường). Viết validator thứ hai là mở đường cho 2 luật lệch nhau.
@@ -395,6 +396,11 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
       .kt-xem-ngang .kt-task-row { outline: calc(1px / var(--kt-z, 1)) solid #3a4258; }
       /* Chụm 2 ngón để zoom: tắt zoom của trình duyệt trong khung, tự tính tỉ lệ. */
       .kt-xem-ngang { touch-action: pan-x pan-y; }
+      /* Màn hình cảm ứng: giữ dòng là để nhấc lên kéo, không bôi đen chữ / bật menu sao chép. */
+      @media (hover: none) {
+        .kt-row, .kt-task-row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+        .kt-row input, .kt-row textarea, .kt-task-row input, .kt-task-row textarea { -webkit-user-select: text; user-select: text; }
+      }
       .kt-thanh-ngang {
         position: sticky; left: 0; top: 0; z-index: 5; margin-bottom: 8px;
         display: flex; gap: 6px; align-items: center; width: max-content;
@@ -558,6 +564,15 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
     setTasks(moved.list);
     taskAction({ action: 'reordertask', orders: moved.orders });
   }, [taskDragIdx, taskSorted, taskAction]);
+
+  // Điện thoại: giữ một task ~0,6 giây để nhấc lên, rê tới chỗ mới rồi nhả.
+  const giuTask = useGiuDeKeo({
+    thuocTinh: 'data-task-idx',
+    onBatDau: (id) => { setTaskDragIdx(Number(id)); setTaskOverIdx(Number(id)); },
+    onQua: (id) => setTaskOverIdx(Number(id)),
+    onTha: (id) => dropTask(Number(id)),
+    onHuy: () => { setTaskDragIdx(null); setTaskOverIdx(null); },
+  });
 
   // Inline update — thay đổi 1 field ngay trong bảng, auto save
   const inlineUpdate = useCallback(async (item, field, value) => {
@@ -877,28 +892,6 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
     return full;
   }, [tabRows]);
 
-  // ── Kéo thả bằng NGÓN TAY (điện thoại) ──
-  // Kéo thả HTML5 (draggable/onDragStart) không chạy trên màn hình cảm ứng, nên điện
-  // thoại không đổi được vị trí khách. Ô ☰ nghe thêm sự kiện chạm: giữ và kéo, dòng dưới
-  // ngón tay là chỗ thả, nhả tay thì dùng lại đúng handleDrop như trên máy tính.
-  const touchOverRef = useRef(null);
-  const onHandleTouchStart = useCallback((rowIndex) => {
-    touchOverRef.current = rowIndex;
-    setDragRowIndex(rowIndex);
-  }, []);
-  const onHandleTouchMove = useCallback((e) => {
-    const t = e.touches[0];
-    if (!t) return;
-    // Gần mép màn hình thì tự cuộn, để kéo được tới khách nằm ngoài màn hình.
-    if (t.clientY < 90) window.scrollBy(0, -14);
-    else if (t.clientY > window.innerHeight - 90) window.scrollBy(0, 14);
-    // Dòng bảng (máy tính) hoặc thẻ khách (điện thoại) — cả hai mang data-kt-row.
-    const tr = document.elementFromPoint(t.clientX, t.clientY)?.closest?.('[data-kt-row]');
-    if (!tr) return;
-    const ri = Number(tr.getAttribute('data-kt-row'));
-    if (touchOverRef.current !== ri) { touchOverRef.current = ri; setDragOverIndex(ri); }
-  }, []);
-
   const handleDrop = useCallback((targetRowIndex) => {
     setDragOverIndex(null);
     if (dragRowIndex == null || dragRowIndex === targetRowIndex) {
@@ -916,6 +909,17 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
     if (!full) return;
     persistOrder(full);
   }, [dragRowIndex, filtered, spreadToTab, persistOrder]);
+
+  // ── Kéo thả bằng NGÓN TAY (điện thoại) ──
+  // Kéo thả HTML5 (draggable) không chạy trên màn hình cảm ứng. Giữ cả dòng khách ~0,6 giây
+  // (hoặc chạm thẳng ô ☰) để nhấc lên, rê tới chỗ mới, nhả tay -> dùng lại handleDrop.
+  const giuKhach = useGiuDeKeo({
+    thuocTinh: 'data-kt-row',
+    onBatDau: (id) => { setDragRowIndex(Number(id)); setDragOverIndex(Number(id)); },
+    onQua: (id) => setDragOverIndex(Number(id)),
+    onTha: (id) => handleDrop(Number(id)),
+    onHuy: () => { setDragRowIndex(null); setDragOverIndex(null); },
+  });
 
   const openAdd = () => {
     setEditItem(null);
@@ -1310,18 +1314,22 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                   onDragEnd={() => { setTaskDragIdx(null); setTaskOverIdx(null); }}
                   onDragOver={(e) => { e.preventDefault(); setTaskOverIdx(i); }}
                   onDrop={(e) => { e.preventDefault(); dropTask(i); }}
+                  data-task-idx={i}
+                  {...(editing ? {} : giuTask(i))}
                   style={{
                     ...s.taskRow,
                     // Màu dùng làm viền trái + nền mờ. Chữ luôn giữ màu sáng riêng để mọi
                     // màu trong bảng đều đọc được trên nền tối.
                     background: mau ? `${mau}26` : '#22263a',
                     borderLeft: `4px solid ${mau || 'transparent'}`,
-                    opacity: taskDragIdx === i ? 0.4 : 1,
+                    opacity: taskDragIdx === i ? 0.55 : 1,
+                    outline: taskDragIdx === i ? `2px solid ${C.primary}` : 'none',
                     borderTop: taskOverIdx === i && taskDragIdx !== i
                       ? `2px solid ${C.primary}` : '2px solid transparent',
                   }}
                 >
-                  <span style={{ cursor: 'grab', color: '#8a9bb8', fontSize: 15, userSelect: 'none', textAlign: 'center' }} title="Kéo để sắp thứ tự ưu tiên">&#9776;</span>
+                  <span style={{ cursor: 'grab', color: '#8a9bb8', fontSize: 15, userSelect: 'none', textAlign: 'center', touchAction: 'none' }} title="Kéo để sắp thứ tự ưu tiên"
+                    {...(editing ? {} : giuTask(i, true))}>&#9776;</span>
                   <span style={s.taskNum}>{i + 1}</span>
                   <input
                     type="checkbox"
@@ -1451,22 +1459,20 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                       data-kt-row={item._rowIndex}
                       style={{
                         ...s.tr,
-                        ...(dragRowIndex === item._rowIndex ? { opacity: 0.4 } : {}),
+                        ...(dragRowIndex === item._rowIndex ? { opacity: 0.55, outline: `2px solid ${C.primary}`, outlineOffset: -2 } : {}),
                         ...(dragOverIndex === item._rowIndex && dragRowIndex !== item._rowIndex
                           ? { boxShadow: `inset 0 2px 0 0 ${C.primary}` } : {}),
                       }}
                       onDragOver={canDrag ? (e) => { e.preventDefault(); if (dragOverIndex !== item._rowIndex) setDragOverIndex(item._rowIndex); } : undefined}
                       onDrop={canDrag ? (e) => { e.preventDefault(); handleDrop(item._rowIndex); } : undefined}
+                      {...(canDrag ? giuKhach(item._rowIndex) : {})}
                     >
                       <td
                         style={{ ...s.td, textAlign: 'center', padding: '8px 2px', cursor: canDrag ? 'grab' : 'not-allowed', color: canDrag ? '#8a9bb8' : '#3a3f52', userSelect: 'none', touchAction: canDrag ? 'none' : 'auto', fontSize: 18 }}
                         draggable={canDrag}
                         onDragStart={canDrag ? (e) => { setDragRowIndex(item._rowIndex); e.dataTransfer.effectAllowed = 'move'; } : undefined}
                         onDragEnd={() => { setDragRowIndex(null); setDragOverIndex(null); }}
-                        onTouchStart={canDrag ? () => onHandleTouchStart(item._rowIndex) : undefined}
-                        onTouchMove={canDrag ? onHandleTouchMove : undefined}
-                        onTouchEnd={canDrag ? () => handleDrop(touchOverRef.current) : undefined}
-                        onTouchCancel={() => { setDragRowIndex(null); setDragOverIndex(null); }}
+                        {...(canDrag ? giuKhach(item._rowIndex, true) : {})}
                         title={canDrag ? 'Kéo để đổi thứ tự' : 'Xoá ô tìm kiếm để kéo sắp xếp'}
                       >
                         &#9776;
