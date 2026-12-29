@@ -385,6 +385,14 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
         border-radius: 0 !important; animation: none !important;
       }
       @supports (height: 100dvh) { .kt-xem-ngang { width: 100dvh; } }
+      /* Đường kẻ bảng khi xem ngang: zoom 40% làm nét 1,5px còn 0,6px và màu kẻ gần trùng
+         màu nền -> mất hẳn. Chia độ dày cho tỉ lệ zoom để nét luôn đúng 1px trên màn hình,
+         và dùng màu sáng hơn chút. */
+      .kt-xem-ngang th, .kt-xem-ngang td {
+        border-right: calc(1px / var(--kt-z, 1)) solid #4a5168 !important;
+        border-bottom: calc(1px / var(--kt-z, 1)) solid #4a5168 !important;
+      }
+      .kt-xem-ngang .kt-task-row { outline: calc(1px / var(--kt-z, 1)) solid #3a4258; }
       /* Chụm 2 ngón để zoom: tắt zoom của trình duyệt trong khung, tự tính tỉ lệ. */
       .kt-xem-ngang { touch-action: pan-x pan-y; }
       .kt-thanh-ngang {
@@ -1758,7 +1766,7 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
 // Tắt: div bình thường. Bật: xoay 90° phủ kín màn hình (.kt-xem-ngang) + thanh Thoát / − / + .
 // Chụm 2 ngón để zoom: khoảng cách 2 ngón không đổi khi xoay nên tính thẳng trên toạ độ
 // màn hình được; trình duyệt không tự zoom trong khung (touch-action: pan-x pan-y).
-const ZOOM_MIN = 0.4, ZOOM_MAX = 2.5;
+const ZOOM_MIN = 0.25, ZOOM_MAX = 2.5, ZOOM_BUOC = 0.05;
 const kepZoom = (z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(z * 100) / 100));
 const khoangCach = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 
@@ -1779,12 +1787,13 @@ function KhungNgang({ bat, onThoat, className, style, children }) {
     >
       <div className="kt-thanh-ngang">
         <button onClick={onThoat} className="kt-thoat-ngang">✕ Thoát</button>
-        <button onClick={() => setTyLe((z) => kepZoom(z - 0.1))} title="Thu nhỏ">−</button>
+        <button onClick={() => setTyLe((z) => kepZoom(z - ZOOM_BUOC))} title="Thu nhỏ">−</button>
         <span>{Math.round(tyLe * 100)}%</span>
-        <button onClick={() => setTyLe((z) => kepZoom(z + 0.1))} title="Phóng to">+</button>
+        <button onClick={() => setTyLe((z) => kepZoom(z + ZOOM_BUOC))} title="Phóng to">+</button>
         {tyLe !== 1 && <button onClick={() => setTyLe(1)} title="Về 100%">100%</button>}
       </div>
-      <div style={{ zoom: tyLe }}>{children}</div>
+      {/* --kt-z: để CSS bù độ dày đường kẻ theo tỉ lệ zoom (xem .kt-xem-ngang td). */}
+      <div style={{ zoom: tyLe, '--kt-z': tyLe }}>{children}</div>
     </div>
   );
 }
