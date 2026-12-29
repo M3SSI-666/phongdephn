@@ -15,7 +15,6 @@ import LoTrinhModal from '../components/LoTrinhModal';
 import { giaBaoKhach, DON_VI_BAN } from '../utils/giaBaoKhach';
 import { dongXuatCan, xuatDanhSach } from '../utils/xuatCan';
 import ZaloShareModal from '../components/ZaloShareModal';
-import TheCan from '../components/TheCan';
 import { useLaDienThoai } from '../utils/useLaDienThoai';
 import { parseBangCon, joinBangCon, validateTagName, doiTenTrongBangCon } from '../utils/conTagState';
 import { doiViTri } from '../utils/doiViTri';
@@ -312,7 +311,7 @@ function QuyCanBanInner({
   }, [KHOA_THE]);
   const [keoThe, setKeoThe] = useState(null);   // chỉ số thẻ đang cầm
   const [tagMenuFor, setTagMenuFor] = useState(null);
-  const dt = useLaDienThoai();   // điện thoại -> hiện thẻ thay cho bảng
+  const dt = useLaDienThoai();   // điện thoại -> thanh công cụ gọn, vuốt ngang
   const [zaloFor, setZaloFor] = useState(null);   // căn đang gửi sang Zalo qua bảng chia sẻ
   const [chonMode, setChonMode] = useState(false);       // bật cột tích chọn
   // MẢNG chứ không phải Set: thứ tự tick là thứ tự xuất ra, nên phải giữ được thứ tự.
@@ -1351,66 +1350,7 @@ function QuyCanBanInner({
       {error && <div style={st.errorBox}>{error}</div>}
       {loading && <div style={st.loadingBox}>Đang tải dữ liệu...</div>}
 
-      {/* Điện thoại: mỗi căn một thẻ, không còn bảng 17–18 cột phải vuốt ngang.
-          Máy tính vẫn dùng bảng bên dưới như cũ. */}
-      {!loading && !error && dt && (
-        <div>
-          {filtered.length === 0 ? (
-            <div style={{ ...st.emptyTd, padding:'30px 10px', textAlign:'center' }}>
-              {viewingCon ? 'Bảng con này chưa có căn.' : (items.length === 0 ? 'Chưa có căn nào.' : 'Không tìm thấy')}
-            </div>
-          ) : grouped.map(([toa, toaItems]) => (
-            <div key={`the-${toa}`}>
-              <div style={{ ...st.toaLabel, display:'block', textAlign:'center', padding:'8px 0 6px', letterSpacing:3 }}>{toa}</div>
-              {toaItems.map((item, rank) => {
-                const rawMau = item.Mau_Ma_Can || '';
-                const mau = viewingCon
-                  ? (rawMau || (investKeys.has(conKey(item.Ma_Can)) ? INVEST_COLOR : ''))
-                  : ((STATUS_COLORS.has(rawMau) || rawMau === INVEST_COLOR) ? rawMau : '');
-                const isStatus = STATUS_COLORS.has(mau);
-                const cellOnlyBg = mau === STATUS_PAUSED ? '#EAB308' : undefined;
-                const rowBg = cellOnlyBg ? undefined : statusRowBg(mau);
-                const maCanBg = cellOnlyBg || (isStatus ? rowBg : (mau || ''));
-                const moAnh = () => {
-                  const urls = item.Hinh_Anh ? item.Hinh_Anh.split(',').map(u=>u.trim()).filter(Boolean) : [];
-                  setLightbox({ urls: sortMedia(urls), index: 0, maCan: item.Ma_Can || 'media', layout: item.Layout || '', defaultTab: urls.length ? 'anh' : 'matbang' });
-                };
-                const slot = item.Slot_Xe && item.Slot_Xe !== 'Không';
-                return (
-                  <TheCan key={item._rowIndex} id={`cb-row-${item.Ma_Can}`}
-                    maCan={item.Ma_Can}
-                    xepHang={aiFilter?.Top_N ? rank + 1 : null}
-                    mauMa={maCanBg ? { bg: maCanBg, trang: !isStatus || !!cellOnlyBg } : null}
-                    nenThe={rowBg}
-                    gia={(perM2Price(item) != null || isDateSerialGia(item.Gia)) ? '' : item.Gia}
-                    giaPhu={[viewingCon && item.Gia_Net && `Giá nét ${item.Gia_Net}`, trPerM2(item) != null && `${trPerM2(item)} tr/m²`].filter(Boolean).join(' · ')}
-                    the={[
-                      item.Thiet_Ke,
-                      (item.Dien_Tich||'').replace(/\s*m²|m2|m$/i,'').trim() && `${(item.Dien_Tich||'').replace(/\s*m²|m2|m$/i,'').trim()}m²`,
-                      huongText(item.Huong_BC),
-                      { text: slot ? `Slot ${item.Slot_Xe === 'Có' ? '✓' : item.Slot_Xe}` : 'Không slot', style: { color: slot ? '#4ade80' : '#f87171' } },
-                      item.Phi && { text: item.Phi, style: { color: item.Phi === 'Bao phí' ? '#38b274' : '#63b3ed' } },
-                    ]}
-                    ghiChu={[[item.Ten_Chu, item.SDT].filter(Boolean).join(' · '), item.Ghi_Chu].filter(Boolean).join(' — ')}
-                    ngay={item.Ngay_Update} ngayMoi={isRecentUpdate(item.Ngay_Update)}
-                    anh={item.Hinh_Anh} mo={moAnh}
-                    chon={chonMode ? daChon.indexOf(item._rowIndex) : null}
-                    onChon={() => doiChon(item._rowIndex)}
-                    nut={[
-                      { nhan: '📤 Zalo', title: 'Gửi ảnh sang Zalo', chinh: true, onClick: () => setZaloFor(item) },
-                      { nhan: '🏷', title: viewingCon ? 'Sửa bảng con' : 'Chuyển vào bảng con', mau: (viewingCon ? parseBangCon(item.Bang_Con).length : conKeySet.has(conKey(item.Ma_Can))) ? '#38b274' : undefined, onClick: () => setTagMenuFor({ ...item, _fromCon: viewingCon }) },
-                      canEdit && { nhan: '✏', title: 'Sửa', onClick: () => openEdit(item) },
-                      canEdit && { nhan: '🗑', title: 'Xoá', mau: C.error, onClick: () => setDeleteTarget({ ...item, _fromCon: viewingCon }) },
-                    ]}
-                  />
-                );
-              })}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {!loading && !error && !dt && (
+      {!loading && !error && (
         <div className="cb-table-wrap" style={st.tableWrap}>
           <table style={st.table}>
             <thead>
