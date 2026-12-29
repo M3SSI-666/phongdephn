@@ -26,13 +26,22 @@
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
     <style>
       *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body { background: #0f1117; }
       body { font-family: 'Quicksand', 'Nunito', 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
       input, select, textarea, button { font-family: inherit; }
       @keyframes spin { to { transform: rotate(360deg); } }
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Chữ dự phòng: React thay đi khi chạy được. Nếu file JS hỏng/không tải được thì vẫn
+         thấy dòng này và nút Tải lại, không còn màn hình đen trống trơn. -->
+    <div id="root">
+      <div id="du-phong" style="min-height:100vh;background:#0f1117;color:#8a9bb8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-size:14px;text-align:center;padding:20px">
+        <div style="color:#38b274;font-size:20px;font-weight:800">Times City</div>
+        <div>Đang tải...</div>
+        <button onclick="location.reload()" style="padding:9px 18px;border-radius:10px;border:none;background:#38b274;color:#fff;font-weight:700;font-size:14px">↻ Tải lại</button>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
