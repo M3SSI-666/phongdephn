@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { Component, useState, useEffect, lazy, Suspense } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useUser, useClerk } from '@clerk/clerk-react';
 import { C } from '../utils/theme';
@@ -35,6 +35,26 @@ const ROLE_COLOR = { admin:'#9F7AEA', staff:'#38b274', viewer:'#63b3ed', pending
 
 export default function TimesCity() {
   return <TimesCityApp />;
+}
+
+// Lưới an toàn: một tab lỗi lúc chạy thì React gỡ CẢ trang -> màn hình trắng xoá, không
+// còn nút nào để bấm. Bọc từng tab: lỗi chỉ hiện trong khung tab, header và hàng tab vẫn
+// dùng được, chuyển tab khác là hết (key={tab} làm mới lưới mỗi lần đổi tab).
+class LuoiLoi extends Component {
+  constructor(props) { super(props); this.state = { loi: null }; }
+  static getDerivedStateFromError(loi) { return { loi }; }
+  componentDidCatch(loi, info) { console.error('Tab lỗi:', loi, info?.componentStack); }
+  render() {
+    if (!this.state.loi) return this.props.children;
+    return (
+      <div style={s.loiTab}>
+        <div style={{ fontSize:15, fontWeight:800, color:'#f87171', marginBottom:6 }}>Tab này gặp lỗi</div>
+        <div style={{ fontSize:12, color:'#8a9bb8', marginBottom:14, wordBreak:'break-word' }}>{String(this.state.loi?.message || this.state.loi)}</div>
+        <button onClick={() => this.setState({ loi: null })} style={s.nutThuLai}>↻ Thử lại</button>
+        <button onClick={() => window.location.reload()} style={{ ...s.nutThuLai, marginLeft:8, background:'transparent' }}>Tải lại trang</button>
+      </div>
+    );
+  }
 }
 
 // ── Main App ──
@@ -159,6 +179,7 @@ function TimesCityApp() {
 
       {/* Content */}
       <div style={{ ...s.content, ...(dt ? { padding:'10px 8px' } : {}) }}>
+        <LuoiLoi key={tabHienTai}>
         <Suspense fallback={<div style={s.dangTaiTab}>Đang tải...</div>}>
         {tabHienTai === 'task'      && <KhachTimesContent cheDo="task"  overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
         {tabHienTai === 'khach'     && <KhachTimesContent cheDo="khach" overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
@@ -168,6 +189,7 @@ function TimesCityApp() {
         {tabHienTai === 'shophouse' && <QuyShophouseContent overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
         {tabHienTai === 'data' && isAdmin && <DataCanContent />}
         </Suspense>
+        </LuoiLoi>
       </div>
     </div>
   );
@@ -186,5 +208,7 @@ const s = {
   mainTab:       { padding:'12px 28px', borderRadius:'10px 10px 0 0', fontSize:15, fontWeight:700, background:'#1a1d27', color:'#8a9bb8', border:'1.5px solid #2d3240', borderBottom:'none', position:'relative', top:1 },
   mainTabActive: { background:C.gradient, color:'#fff', border:'1.5px solid transparent', borderBottom:'none', boxShadow:C.shadowGreen },
   content:       { padding:'16px 12px' },
+  loiTab:        { padding:'30px 16px', textAlign:'center', fontFamily:F, background:'#1a1d27', border:'1px solid #2d3240', borderRadius:12 },
+  nutThuLai:     { padding:'8px 16px', borderRadius:10, border:`1.5px solid ${C.primary}`, background:C.primary, color:'#fff', fontWeight:700, fontSize:13, fontFamily:F, cursor:'pointer' },
   dangTaiTab:    { padding:'40px 0', textAlign:'center', color:'#8a9bb8', fontSize:13, fontFamily:F },
 };
