@@ -11,9 +11,11 @@ const kepZoom = (z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(z * 100)
 
 // CSS gắn một lần cho cả app (component này dùng ở nhiều tab).
 const CSS = `
-  /* Xoay cả bảng 90° phủ toàn màn hình — xem như cầm ngang máy kể cả khi đang khoá xoay. */
+  /* Xoay cả bảng 90° phủ toàn màn hình — xem như cầm ngang máy kể cả khi đang khoá xoay.
+     z-index 900: trên đầu trang (100) nhưng DƯỚI hộp thoại / thông báo (1000–2100), để nút
+     Zalo, sửa, xoá, copy... bấm trong lúc xem ngang vẫn hiện hộp thoại lên được. */
   .kt-xem-ngang {
-    position: fixed; top: 0; left: 100vw; width: 100vh; height: 100vw; z-index: 3000;
+    position: fixed; top: 0; left: 100vw; width: 100vh; height: 100vw; z-index: 900;
     transform: rotate(90deg); transform-origin: top left;
     background: #0f1117 !important; overflow: auto; -webkit-overflow-scrolling: touch; padding: 8px;
     border-radius: 0 !important; animation: none !important; max-height: none !important;
