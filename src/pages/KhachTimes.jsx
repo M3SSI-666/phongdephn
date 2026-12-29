@@ -5,6 +5,7 @@ import { C } from '../utils/theme';
 import { fetchKhachTimes, postKhachTimes, fetchKhachTimesKhu, postKhachTimesKhu, fetchTasks, postTask } from '../utils/api';
 import { sapXepTask, keoTask, thuTuTiepTheo } from '../utils/taskOrder';
 import { useGiuDeKeo } from '../utils/useGiuDeKeo';
+import { useLaDienThoai } from '../utils/useLaDienThoai';
 // Dùng lại nguyên validator của thẻ bảng con bên Quỹ Căn (đã có unit test ở
 // test/conTagState.test.js: chặn tên rỗng, dấu phẩy, đầu = + - @, trùng không phân biệt
 // hoa thường). Viết validator thứ hai là mở đường cho 2 luật lệch nhau.
@@ -50,10 +51,10 @@ const TASK_GRID = '22px 34px 34px minmax(0, 2fr) 110px minmax(0, 1fr) 70px';
 const TRANG_THAI_OPTIONS = [
   { value: '', label: '--', bg: 'transparent', text: '#999' },
   { value: 'Miss', label: 'Miss', bg: '#F8D7DA', text: '#721C24' },
-  { value: 'Tư vấn, gửi căn', label: 'Tư vấn, gửi căn', bg: '#E0F0FF', text: '#1A6FA8' },
+  { value: 'Tư vấn, gửi căn', label: 'Tư vấn, gửi căn', ngan: 'Tư vấn', bg: '#E0F0FF', text: '#1A6FA8' },
   { value: 'Dẫn khách', label: 'Dẫn khách', bg: '#FFF0DB', text: '#B45309' },
   { value: 'Đã cọc', label: 'Đã cọc', bg: '#C6F6D5', text: '#276749' },
-  { value: 'Done', label: 'Done ✓', bg: '#3182CE', text: '#fff' },
+  { value: 'Done', label: 'Done ✓', ngan: 'Done', bg: '#3182CE', text: '#fff' },
 ];
 
 // Trạng thái riêng cho tab Khách Homestay.
@@ -64,7 +65,7 @@ const HOMESTAY_TRANG_THAI_OPTIONS = [
   { value: 'Chờ dẫn', label: 'Chờ dẫn', bg: '#FFF0DB', text: '#B45309' },
   { value: 'Cọc', label: 'Cọc', bg: '#C6F6D5', text: '#276749' },
   { value: 'Check in', label: 'Check in', bg: '#D6BCFA', text: '#553C9A' },
-  { value: 'Done', label: 'Done ✓', bg: '#3182CE', text: '#fff' },
+  { value: 'Done', label: 'Done ✓', ngan: 'Done', bg: '#3182CE', text: '#fff' },
 ];
 
 // ── Khu vực (chỉ tab Khách Homestay) ──
@@ -307,6 +308,7 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
   // thêm một mục không có hai trường đó là gài mìn vào những chỗ đang chạy tốt.
   // Task giờ là tab lớn riêng: chế độ do tab lớn quyết định, không bấm qua lại trong trang.
   const taskMode = cheDo === 'task';
+  const dt = useLaDienThoai();   // điện thoại: thẻ lọc trạng thái dùng tên ngắn để vừa 1 dòng
   const [tasks, setTasks] = useState([]);
   const [taskInput, setTaskInput] = useState('');
   const [taskErr, setTaskErr] = useState('');
@@ -356,6 +358,11 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
         .kt-stats { flex-direction: column !important; gap: 8px !important; }
         .kt-header-row { flex-direction: column !important; gap: 10px !important; align-items: stretch !important; }
         .kt-filter-row { flex-direction: column !important; gap: 8px !important; }
+        /* Thẻ lọc trạng thái: cả hàng (kể cả ✕ bỏ lọc) nằm gọn 1 dòng, chia đều bề ngang. */
+        .kt-chip-row { flex-wrap: nowrap !important; gap: 4px !important; width: 100%; }
+        .kt-chip-row > button { flex: 1 1 auto; min-width: 0; padding: 6px 5px !important; font-size: 11px !important;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .kt-chip-row > .kt-chip-bo { flex: 0 0 auto; padding: 6px 9px !important; }
       }
       /* Task trên điện thoại: 7 cột chia nhau 360px thì cột "Công việc" còn đúng 1 ký tự,
          chữ xếp dọc. Xếp lại: công việc chiếm hết bề ngang, thời gian + ghi chú xuống dòng
@@ -1119,7 +1126,7 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
 
         {/* Lọc trạng thái (ô tìm thường / tìm AI đã bỏ theo yêu cầu) */}
         <div className="kt-filter-row" style={{ ...s.filterRow, ...(taskMode ? { display: 'none' } : {}) }}>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="kt-chip-row" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             {trangThaiOptions.filter(o => o.value).map(o => {
               const active = filterTrangThai.includes(o.value);
               return (
@@ -1137,16 +1144,17 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                     opacity: active ? 1 : 0.7,
                   }}
                 >
-                  {o.label}
+                  {dt && o.ngan ? o.ngan : o.label}
                 </button>
               );
             })}
             {filterTrangThai.length > 0 && (
               <button
                 onClick={() => setFilterTrangThai([])}
+                className="kt-chip-bo"
                 style={{ padding: '5px 10px', borderRadius: 20, fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: F, background: 'none', border: '1.5px solid #3a3f52', color: '#8a9bb8' }}
               >
-                ✕ Bỏ lọc
+                {dt ? '✕' : '✕ Bỏ lọc'}
               </button>
             )}
           </div>
