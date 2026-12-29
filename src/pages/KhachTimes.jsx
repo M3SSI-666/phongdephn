@@ -363,6 +363,14 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
         .kt-chip-row > button { flex: 1 1 auto; min-width: 0; padding: 6px 5px !important; font-size: 11px !important;
           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .kt-chip-row > .kt-chip-bo { flex: 0 0 auto; padding: 6px 9px !important; }
+        /* Gọn đầu trang Khách: 3 tab chia đều 1 dòng, hàng nút thấp hơn, bớt khoảng trống. */
+        .kt-header-row { gap: 8px !important; margin-bottom: 8px !important; }
+        .kt-subtabs-row { flex-wrap: nowrap !important; gap: 6px !important; }
+        .kt-subtabs-row > button { flex: 1 1 0; min-width: 0; padding: 8px 4px !important; font-size: 12.5px !important;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .kt-header-row .kt-btn { height: 36px; padding: 0 12px !important; font-size: 13px !important; min-width: 36px; }
+        .kt-dem-dt { margin-left: auto; font-size: 12px; font-weight: 600; color: #8a9bb8; white-space: nowrap; }
+        .kt-filter-row { margin-bottom: 10px !important; }
       }
       /* Task trên điện thoại: 7 cột chia nhau 360px thì cột "Công việc" còn đúng 1 ký tự,
          chữ xếp dọc. Xếp lại: công việc chiếm hết bề ngang, thời gian + ghi chú xuống dòng
@@ -1114,12 +1122,14 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                 </button>
               ))}
             </div>
-            <button onClick={openAdd} style={s.addBtn} className="kt-btn">+ Thêm {currentSubTab.label.toLowerCase()}</button>
+            <button onClick={openAdd} style={s.addBtn} className="kt-btn">{dt ? '+ Thêm khách' : `+ Thêm ${currentSubTab.label.toLowerCase()}`}</button>
             <button onClick={loadData} disabled={loading} style={s.reloadBtn} className="kt-btn" title="Tải lại">
               {loading ? '...' : '↻'}
             </button>
             {/* Điện thoại dọc thì bảng chật: xoay cả bảng nằm ngang cho dễ đọc. */}
             <button onClick={() => setXemNgang(true)} style={s.reloadBtn} className="kt-btn kt-nut-ngang" title="Xem bảng theo chiều ngang">⟳ Xem ngang</button>
+            {/* Điện thoại: số khách nằm cuối hàng nút này, đỡ tốn riêng một dòng. */}
+            {dt && <span className="kt-dem-dt">{filtered.length}/{items.length} khách</span>}
           </div>
         </div>
         )}
@@ -1158,7 +1168,7 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
               </button>
             )}
           </div>
-          <div style={s.resultCount}>{filtered.length} / {items.length} khách</div>
+          {!dt && <div style={s.resultCount}>{filtered.length} / {items.length} khách</div>}
         </div>
 
         {/* Thẻ khu vực — chỉ tab Khách Homestay */}
