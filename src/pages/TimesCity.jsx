@@ -4,6 +4,7 @@ import { useUser, useClerk } from '@clerk/clerk-react';
 import { C } from '../utils/theme';
 import { setClientRole } from '../utils/api';
 import { useLaDienThoai } from '../utils/useLaDienThoai';
+import { useBanMoi } from '../utils/useBanMoi';
 
 // Mỗi tab tách thành một gói JS riêng, MỞ TAB NÀO MỚI TẢI TAB ĐÓ. Bản trước gói hết
 // vào một file 2,7 MB — trong đó 1,8 MB là dataCan.json (9.300 căn) chỉ tab "Data" của
@@ -66,6 +67,7 @@ function TimesCityApp() {
   // Mở app LUÔN vào Task — việc trong ngày là thứ cần nhìn đầu tiên.
   const [activeTab, setActiveTab] = useState('task');
   const dt = useLaDienThoai();
+  const coBanMoi = useBanMoi();
 
   const role = user?.publicMetadata?.role || 'staff';
   const isAdmin = role === 'admin';
@@ -149,6 +151,14 @@ function TimesCityApp() {
         </div>
       </div>
 
+      {/* Có bản mới trên máy chủ: bấm để tải lại (không tự tải lại — đang nhập dở sẽ mất). */}
+      {coBanMoi && (
+        <div style={s.banMoi}>
+          <span>🔄 Đã có bản cập nhật mới</span>
+          <button onClick={() => window.location.reload()} style={s.nutBanMoi}>Cập nhật</button>
+        </div>
+      )}
+
       {/* Banner xem bảng hàng nhân viên */}
       {viewAsId && (
         <div style={{ background:'rgba(99,179,237,0.12)', borderBottom:'1px solid #63b3ed', padding:'10px 20px', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
@@ -208,6 +218,8 @@ const s = {
   mainTab:       { padding:'12px 28px', borderRadius:'10px 10px 0 0', fontSize:15, fontWeight:700, background:'#1a1d27', color:'#8a9bb8', border:'1.5px solid #2d3240', borderBottom:'none', position:'relative', top:1 },
   mainTabActive: { background:C.gradient, color:'#fff', border:'1.5px solid transparent', borderBottom:'none', boxShadow:C.shadowGreen },
   content:       { padding:'16px 12px' },
+  banMoi:        { background:'rgba(56,178,116,0.14)', borderBottom:`1px solid ${C.primary}`, padding:'8px 14px', display:'flex', alignItems:'center', justifyContent:'space-between', gap:10, fontSize:13, fontWeight:700, color:C.primary },
+  nutBanMoi:     { padding:'6px 14px', borderRadius:8, border:'none', background:C.gradient, color:'#fff', fontWeight:700, fontSize:13, fontFamily:F, cursor:'pointer' },
   loiTab:        { padding:'30px 16px', textAlign:'center', fontFamily:F, background:'#1a1d27', border:'1px solid #2d3240', borderRadius:12 },
   nutThuLai:     { padding:'8px 16px', borderRadius:10, border:`1.5px solid ${C.primary}`, background:C.primary, color:'#fff', fontWeight:700, fontSize:13, fontFamily:F, cursor:'pointer' },
   dangTaiTab:    { padding:'40px 0', textAlign:'center', color:'#8a9bb8', fontSize:13, fontFamily:F },
