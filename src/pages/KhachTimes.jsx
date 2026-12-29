@@ -507,6 +507,21 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
     setTaskEdit(cur);
   }, []);
 
+  // Chạm 2 lần (≤ 400ms, cùng một ô) = sửa. Tự đo bằng onClick vì iPhone không phát
+  // sự kiện dblclick đáng tin; trên máy tính nháy đúp chuột cũng ra đúng 2 cú click này.
+  const lanChamRef = useRef({ khoa: '', luc: 0 });
+  const chamDeSua = useCallback((task, field) => () => {
+    const khoa = `${task.Id}|${field}`;
+    const truoc = lanChamRef.current;
+    const nay = Date.now();
+    if (truoc.khoa === khoa && nay - truoc.luc < 400) {
+      lanChamRef.current = { khoa: '', luc: 0 };
+      startTaskEdit(task, field);
+    } else {
+      lanChamRef.current = { khoa, luc: nay };
+    }
+  }, [startTaskEdit]);
+
   const cancelTaskEdit = useCallback(() => {
     taskEditRef.current = null;
     setTaskEdit(null);
@@ -551,9 +566,13 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
     taskAction({ action: 'reordertask', orders: moved.orders });
   }, [taskDragIdx, taskSorted, taskAction]);
 
-  // Điện thoại: giữ một task ~0,6 giây để nhấc lên, rê tới chỗ mới rồi nhả.
+  // Task tách bạch 2 thao tác:
+  //  - ĐỔI VỊ TRÍ: ấn giữ dòng ít nhất 2 giây -> dòng mờ đi (đã nhấc) -> rê tới chỗ mới, nhả tay.
+  //  - SỬA: chạm 2 lần liên tiếp vào chữ của ô -> ô thành ô nhập.
+  // Chạm nhanh không bao giờ nhấc dòng, giữ lâu không bao giờ mở ô sửa.
   const giuTask = useGiuDeKeo({
     thuocTinh: 'data-task-idx',
+    giuMs: 2000,
     onBatDau: (id) => { setTaskDragIdx(Number(id)); setTaskOverIdx(Number(id)); },
     onQua: (id) => setTaskOverIdx(Number(id)),
     onTha: (id) => dropTask(Number(id)),
@@ -1317,8 +1336,7 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                       ? `2px solid ${C.primary}` : '2px solid transparent',
                   }}
                 >
-                  <span style={{ cursor: 'grab', color: '#8a9bb8', fontSize: 15, userSelect: 'none', textAlign: 'center', touchAction: 'none' }} title="Kéo để sắp thứ tự ưu tiên"
-                    {...(editing ? {} : giuTask(i, true))}>&#9776;</span>
+                  <span style={{ cursor: 'grab', color: '#8a9bb8', fontSize: 15, userSelect: 'none', textAlign: 'center' }} title="Giữ 2 giây rồi rê để đổi vị trí">&#9776;</span>
                   <span style={s.taskNum}>{i + 1}</span>
                   <input
                     type="checkbox"
@@ -1331,13 +1349,13 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                   <div style={s.taskColLine}>
                     {editing === 'Noi_Dung' ? cell('Noi_Dung') : (
                       <span
-                        onDoubleClick={() => startTaskEdit(task, 'Noi_Dung')}
+                        onClick={chamDeSua(task, 'Noi_Dung')}
                         style={{
                           fontSize: 14, fontWeight: 600, wordBreak: 'break-word', cursor: 'text',
                           textDecoration: done ? 'line-through' : 'none',
                           color: done ? '#7d8ba5' : '#e8edf5',
                         }}
-                        title="Nháy đúp để sửa"
+                        title="Chạm 2 lần để sửa"
                       >
                         {task.Noi_Dung}
                       </span>
@@ -1347,14 +1365,14 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                   <div style={s.taskColLine}>
                     {editing === 'Gio' ? cell('Gio') : (
                       <span
-                        onDoubleClick={() => startTaskEdit(task, 'Gio')}
+                        onClick={chamDeSua(task, 'Gio')}
                         style={{
                           fontSize: 12.5, fontWeight: 700, cursor: 'text', display: 'block',
                           textAlign: 'center', wordBreak: 'break-word',
                           color: task.Gio ? '#f0b429' : '#5f6d85',
                           textDecoration: done ? 'line-through' : 'none',
                         }}
-                        title="Nháy đúp để đặt thời gian"
+                        title="Chạm 2 lần để đặt thời gian"
                       >
                         {task.Gio || '—'}
                       </span>
@@ -1364,16 +1382,16 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                   <div style={s.taskColLine}>
                     {editing === 'Ghi_Chu' ? cell('Ghi_Chu') : (
                       <span
-                        onDoubleClick={() => startTaskEdit(task, 'Ghi_Chu')}
+                        onClick={chamDeSua(task, 'Ghi_Chu')}
                         style={{
                           fontSize: 12.5, wordBreak: 'break-word', cursor: 'text', display: 'block',
                           textAlign: 'center',
                           color: task.Ghi_Chu ? '#b9c6da' : '#5f6d85',
                           fontStyle: task.Ghi_Chu ? 'normal' : 'italic',
                         }}
-                        title="Nháy đúp để sửa ghi chú"
+                        title="Chạm 2 lần để sửa ghi chú"
                       >
-                        {task.Ghi_Chu || 'nháy đúp để ghi chú'}
+                        {task.Ghi_Chu || 'chạm 2 lần để ghi chú'}
                       </span>
                     )}
                   </div>

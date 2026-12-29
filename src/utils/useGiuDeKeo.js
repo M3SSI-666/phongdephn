@@ -21,7 +21,8 @@ function tuCuon(t) {
   else if (t.clientY > window.innerHeight - 90) window.scrollBy(0, 14);
 }
 
-export function useGiuDeKeo({ thuocTinh, onBatDau, onQua, onTha, onHuy }) {
+// giuMs: thời gian phải giữ (mặc định GIU_MS). Task dùng 2 giây cho khỏi lẫn với chạm để sửa.
+export function useGiuDeKeo({ thuocTinh, onBatDau, onQua, onTha, onHuy, giuMs = GIU_MS }) {
   const st = useRef({ hen: null, keo: false, x: 0, y: 0, dich: null });
   const cb = useRef(null);
   cb.current = { onBatDau, onQua, onTha, onHuy };
@@ -52,7 +53,7 @@ export function useGiuDeKeo({ thuocTinh, onBatDau, onQua, onTha, onHuy }) {
         if (e.touches.length !== 1) return;   // 2 ngón: không phải kéo dòng
         const t = e.touches[0];
         s.x = t.clientX; s.y = t.clientY; s.keo = false;
-        if (ngay) batDau(); else s.hen = setTimeout(batDau, GIU_MS);
+        if (ngay) batDau(); else s.hen = setTimeout(batDau, giuMs);
       },
       onTouchMove: (e) => {
         chanNoi(e);
@@ -87,7 +88,7 @@ export function useGiuDeKeo({ thuocTinh, onBatDau, onQua, onTha, onHuy }) {
         cb.current.onHuy();
       },
     };
-  }, [thuocTinh]);
+  }, [thuocTinh, giuMs]);
 
   return giu;
 }
