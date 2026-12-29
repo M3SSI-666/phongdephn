@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import { C } from '../utils/theme';
+import KhungNgang, { NutXemNgang } from '../components/KhungNgang';
 import { fetchQuyShophouse, postQuyShophouse, parseSearchQuery } from '../utils/api';
 import { useLamMoiDinhKy } from '../utils/useLamMoiDinhKy';
 import { giuNeuKhongDoi } from '../utils/lamMoi';
@@ -60,6 +61,7 @@ function QuyShophouseInner({ overrideUserId, overrideRole, isViewAs = false } = 
   const role   = overrideRole   || user?.publicMetadata?.role || 'staff';
   const [items, setItems]           = useState([]);
   const [loading, setLoading]       = useState(true);
+  const [xemNgang, setXemNgang]     = useState(false); // điện thoại: xoay bảng nằm ngang
   const [saving, setSaving]         = useState(false);
   const [importLog, setImportLog]   = useState(() => { try { return JSON.parse(localStorage.getItem('importLog_shophouse') || '[]'); } catch { return []; } });
   const [error, setError]           = useState('');
@@ -276,6 +278,7 @@ function QuyShophouseInner({ overrideUserId, overrideRole, isViewAs = false } = 
           <button onClick={loadData} disabled={loading} style={st.reloadBtn} className="sh-btn" title="Tải lại">
             {loading ? '...' : '↻'}
           </button>
+          <NutXemNgang onClick={() => setXemNgang(true)} />
         </div>
         {/* Import Log — bên phải header */}
         <div style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap', flex:1, justifyContent:'flex-end' }}>
@@ -342,7 +345,7 @@ function QuyShophouseInner({ overrideUserId, overrideRole, isViewAs = false } = 
       {loading && <div style={st.loadingBox}>Đang tải dữ liệu...</div>}
 
       {!loading && !error && (
-        <div className="sh-table-wrap" style={st.tableWrap}>
+        <KhungNgang bat={xemNgang} onThoat={() => setXemNgang(false)} className="sh-table-wrap" style={st.tableWrap}>
           <table style={st.table}>
             <thead>
               <tr>
@@ -381,7 +384,7 @@ function QuyShophouseInner({ overrideUserId, overrideRole, isViewAs = false } = 
               ))}
             </tbody>
           </table>
-        </div>
+        </KhungNgang>
       )}
 
       {/* Modal Add/Edit */}

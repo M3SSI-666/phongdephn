@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import { C } from '../utils/theme';
+import KhungNgang, { NutXemNgang } from '../components/KhungNgang';
 import { fetchQuyCanThue, postQuyCanThue, fetchQuyCanThueCon, postQuyCanThueCon, parseThue, uploadToCloudinary, parseSearchQuery } from '../utils/api';
 import { normalizeThietKe, khopThietKe, conKey, expectOf, STATUS_GRAY, STATUS_PAUSED, KHUNG_THUE, khungConTrong } from '../utils/quyCanShared';
 import XuatCanModal from '../components/XuatCanModal';
@@ -287,6 +288,7 @@ function QuyCanThueInner({ overrideUserId, overrideRole, isViewAs = false } = {}
   const [items, setItems]           = useState([]);      // sheet chính (bảng công ty mirror)
   const [conItems, setConItems]     = useState([]);      // sheet con (bản sao lưu trữ, độc lập)
   const [loading, setLoading]       = useState(true);
+  const [xemNgang, setXemNgang]     = useState(false); // điện thoại: xoay bảng nằm ngang
   const [saving, setSaving]         = useState(false);
   const [importLog, setImportLog]   = useState(() => { try { return JSON.parse(localStorage.getItem('importLog_thue') || '[]'); } catch { return []; } });
   const [error, setError]           = useState('');
@@ -1212,6 +1214,7 @@ function QuyCanThueInner({ overrideUserId, overrideRole, isViewAs = false } = {}
           <button onClick={loadData} disabled={loading} style={st.reloadBtn} className="ct-btn" title="Tải lại">
             {loading ? '...' : '↻'}
           </button>
+          <NutXemNgang onClick={() => setXemNgang(true)} />
           <button onClick={() => { setChonMode(v => !v); setDaChon([]); }}
             style={chonMode ? st.chonBtnOn : st.chonBtn} className="ct-btn"
             title="Chọn căn để xuất danh sách">☑ Chọn căn</button>
@@ -1353,7 +1356,7 @@ function QuyCanThueInner({ overrideUserId, overrideRole, isViewAs = false } = {}
 
       {/* Table */}
       {!loading && !error && (
-        <div className="ct-table-wrap" style={st.tableWrap}>
+        <KhungNgang bat={xemNgang} onThoat={() => setXemNgang(false)} className="ct-table-wrap" style={st.tableWrap}>
           <table style={st.table}>
             <thead>
               <tr>
@@ -1459,7 +1462,7 @@ function QuyCanThueInner({ overrideUserId, overrideRole, isViewAs = false } = {}
               ))}
             </tbody>
           </table>
-        </div>
+        </KhungNgang>
       )}
 
       {/* ── MODAL ── */}

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { useUser } from '@clerk/clerk-react';
 import { C } from '../utils/theme';
+import KhungNgang, { NutXemNgang } from '../components/KhungNgang';
 import {
   fetchQuyCanBan, postQuyCanBan, fetchQuyCanBanCon, postQuyCanBanCon,
   fetchQuyDapThong, postQuyDapThong, fetchQuyDapThongCon, postQuyDapThongCon,
@@ -262,6 +263,7 @@ function QuyCanBanInner({
   const [items, setItems]           = useState([]);
   const [conItems, setConItems]     = useState([]);     // sheet con (kho riêng của user, độc lập)
   const [loading, setLoading]       = useState(true);
+  const [xemNgang, setXemNgang]     = useState(false); // điện thoại: xoay bảng nằm ngang
   const [saving, setSaving]         = useState(false);
   const [importLog, setImportLog]   = useState(() => { try { return JSON.parse(localStorage.getItem(importLogKey) || '[]'); } catch { return []; } });
   const [error, setError]           = useState('');
@@ -1215,6 +1217,7 @@ function QuyCanBanInner({
           <button onClick={loadData} disabled={loading} style={st.reloadBtn} className="cb-btn" title="Tải lại">
             {loading ? '...' : '↻'}
           </button>
+          <NutXemNgang onClick={() => setXemNgang(true)} />
           <button onClick={() => { setChonMode(v => !v); setDaChon([]); }}
             style={chonMode ? st.chonBtnOn : st.chonBtn} className="cb-btn"
             title="Chọn căn để xuất danh sách">☑ Chọn căn</button>
@@ -1351,7 +1354,7 @@ function QuyCanBanInner({
       {loading && <div style={st.loadingBox}>Đang tải dữ liệu...</div>}
 
       {!loading && !error && (
-        <div className="cb-table-wrap" style={st.tableWrap}>
+        <KhungNgang bat={xemNgang} onThoat={() => setXemNgang(false)} className="cb-table-wrap" style={st.tableWrap}>
           <table style={st.table}>
             <thead>
               <tr>
@@ -1475,7 +1478,7 @@ function QuyCanBanInner({
               ))}
             </tbody>
           </table>
-        </div>
+        </KhungNgang>
       )}
 
       {/* ── MODAL ── */}

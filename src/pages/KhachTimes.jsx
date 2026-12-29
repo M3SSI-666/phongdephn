@@ -5,6 +5,7 @@ import { C } from '../utils/theme';
 import { fetchKhachTimes, postKhachTimes, fetchKhachTimesKhu, postKhachTimesKhu, fetchTasks, postTask } from '../utils/api';
 import { sapXepTask, keoTask, thuTuTiepTheo } from '../utils/taskOrder';
 import { useGiuDeKeo } from '../utils/useGiuDeKeo';
+import KhungNgang, { NutXemNgang } from '../components/KhungNgang';
 import { useLaDienThoai } from '../utils/useLaDienThoai';
 // Dùng lại nguyên validator của thẻ bảng con bên Quỹ Căn (đã có unit test ở
 // test/conTagState.test.js: chặn tên rỗng, dấu phẩy, đầu = + - @, trùng không phân biệt
@@ -392,42 +393,12 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
         .kt-task-panel:not(.kt-xem-ngang) .kt-task-row > :nth-child(5), .kt-task-panel:not(.kt-xem-ngang) .kt-task-row > :nth-child(6) { border-left: none !important; padding-left: 0 !important; }
         .kt-task-panel:not(.kt-xem-ngang) .kt-task-row > :nth-child(5) span, .kt-task-panel:not(.kt-xem-ngang) .kt-task-row > :nth-child(6) span { text-align: left !important; }
       }
-      /* Xem ngang: xoay cả bảng 90° phủ toàn màn hình — xem như cầm ngang máy kể cả
-         khi điện thoại đang khoá xoay. */
-      .kt-xem-ngang {
-        position: fixed; top: 0; left: 100vw; width: 100vh; height: 100vw; z-index: 3000;
-        transform: rotate(90deg); transform-origin: top left;
-        background: #0f1117 !important; overflow: auto; -webkit-overflow-scrolling: touch; padding: 8px;
-        border-radius: 0 !important; animation: none !important;
-      }
-      @supports (height: 100dvh) { .kt-xem-ngang { width: 100dvh; } }
-      /* Đường kẻ bảng khi xem ngang: zoom 40% làm nét 1,5px còn 0,6px và màu kẻ gần trùng
-         màu nền -> mất hẳn. Chia độ dày cho tỉ lệ zoom để nét luôn đúng 1px trên màn hình,
-         và dùng màu sáng hơn chút. */
-      .kt-xem-ngang th, .kt-xem-ngang td {
-        border-right: calc(1px / var(--kt-z, 1)) solid #4a5168 !important;
-        border-bottom: calc(1px / var(--kt-z, 1)) solid #4a5168 !important;
-      }
       .kt-xem-ngang .kt-task-row { outline: calc(1px / var(--kt-z, 1)) solid #3a4258; }
-      /* Không cho chụm 2 ngón phóng to trong khung xem ngang — zoom chỉ bằng nút − / +. */
-      .kt-xem-ngang { touch-action: pan-x pan-y; }
       /* Màn hình cảm ứng: giữ dòng là để nhấc lên kéo, không bôi đen chữ / bật menu sao chép. */
       @media (hover: none) {
         .kt-row, .kt-task-row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
         .kt-row input, .kt-row textarea, .kt-task-row input, .kt-task-row textarea { -webkit-user-select: text; user-select: text; }
       }
-      .kt-thanh-ngang {
-        position: sticky; left: 0; top: 0; z-index: 5; margin-bottom: 8px;
-        display: flex; gap: 6px; align-items: center; width: max-content;
-      }
-      .kt-thanh-ngang button {
-        padding: 8px 14px; border-radius: 10px; border: 1.5px solid #3a3f52; background: #22263a;
-        color: #e2e8f0; font-weight: 700; font-size: 13px; font-family: ${F}; cursor: pointer; min-width: 40px;
-      }
-      .kt-thanh-ngang .kt-thoat-ngang { border-color: ${C.primary}; background: ${C.primary}; color: #fff; }
-      .kt-thanh-ngang span { color: #8a9bb8; font-size: 12px; font-weight: 700; min-width: 42px; text-align: center; }
-      .kt-nut-ngang { width: auto !important; padding: 0 12px; font-size: 13px !important; white-space: nowrap; }
-      @media (min-width: 768px) { .kt-nut-ngang { display: none !important; } }
     `;
     document.head.appendChild(style);
     return () => document.head.removeChild(style);
@@ -1127,7 +1098,7 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
               {loading ? '...' : '↻'}
             </button>
             {/* Điện thoại dọc thì bảng chật: xoay cả bảng nằm ngang cho dễ đọc. */}
-            <button onClick={() => setXemNgang(true)} style={s.reloadBtn} className="kt-btn kt-nut-ngang" title="Xem bảng theo chiều ngang">⟳ Xem ngang</button>
+            <NutXemNgang onClick={() => setXemNgang(true)} />
             {/* Điện thoại: số khách nằm cuối hàng nút này, đỡ tốn riêng một dòng. */}
             {dt && <span className="kt-dem-dt">{filtered.length}/{items.length} khách</span>}
           </div>
@@ -1272,7 +1243,7 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                 style={s.taskInput}
               />
               <button onClick={addTask} style={s.addBtn} className="kt-btn">+ Thêm Task</button>
-              <button onClick={() => setXemNgang(true)} style={s.reloadBtn} className="kt-btn kt-nut-ngang" title="Xem Task theo chiều ngang">⟳ Xem ngang</button>
+              <NutXemNgang onClick={() => setXemNgang(true)} />
             </div>
 
             {taskErr && <div style={s.errorBox}>{taskErr}</div>}
@@ -1782,32 +1753,6 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
           {toast.msg}
         </div>
       )}
-    </div>
-  );
-}
-
-// ── Khung xem ngang (điện thoại) ──
-// Tắt: div bình thường. Bật: xoay 90° phủ kín màn hình (.kt-xem-ngang) + thanh Thoát / − / + .
-// Mỗi lần mở xem ngang bắt đầu ở 50%. Zoom CHỈ bằng nút − / +: chụm 2 ngón không đổi cỡ
-// (touch-action: pan-x pan-y cũng chặn trình duyệt tự phóng to cả trang trong khung).
-const ZOOM_MIN = 0.25, ZOOM_MAX = 2.5, ZOOM_BUOC = 0.05, ZOOM_MAC_DINH = 0.5;
-const kepZoom = (z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(z * 100) / 100));
-
-function KhungNgang({ bat, onThoat, className, style, children }) {
-  const [tyLe, setTyLe] = useState(ZOOM_MAC_DINH);
-  useEffect(() => { if (bat) setTyLe(ZOOM_MAC_DINH); }, [bat]);
-  if (!bat) return <div className={className} style={style}>{children}</div>;
-  return (
-    <div className={`${className} kt-xem-ngang`} style={style}>
-      <div className="kt-thanh-ngang">
-        <button onClick={onThoat} className="kt-thoat-ngang">✕ Thoát</button>
-        <button onClick={() => setTyLe((z) => kepZoom(z - ZOOM_BUOC))} title="Thu nhỏ">−</button>
-        <span>{Math.round(tyLe * 100)}%</span>
-        <button onClick={() => setTyLe((z) => kepZoom(z + ZOOM_BUOC))} title="Phóng to">+</button>
-        {tyLe !== ZOOM_MAC_DINH && <button onClick={() => setTyLe(ZOOM_MAC_DINH)} title="Về 50%">50%</button>}
-      </div>
-      {/* --kt-z: để CSS bù độ dày đường kẻ theo tỉ lệ zoom (xem .kt-xem-ngang td). */}
-      <div style={{ zoom: tyLe, '--kt-z': tyLe }}>{children}</div>
     </div>
   );
 }
