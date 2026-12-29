@@ -269,41 +269,17 @@ function QuyShophouseInner({ overrideUserId, overrideRole, isViewAs = false } = 
     finally { setSaving(false); }
   };
 
-  return (
-    <div style={{ fontFamily: F, color: C.text }}>
-      {/* Header row */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, gap: 12, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <button onClick={openAdd} style={st.addBtn} className="sh-btn">+ Thêm Shophouse</button>
-          <button onClick={loadData} disabled={loading} style={st.reloadBtn} className="sh-btn" title="Tải lại">
-            {loading ? '...' : '↻'}
-          </button>
-          <NutXemNgang onClick={() => setXemNgang(true)} />
-        </div>
-        {/* Import Log — bên phải header */}
-        <div style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap', flex:1, justifyContent:'flex-end' }}>
-          {importLog.length > 0 && (
-            <>
-              <span style={{ fontSize:10, color:'#8a9bb8', fontWeight:600, textTransform:'uppercase', letterSpacing:'0.4px', whiteSpace:'nowrap' }}>📋</span>
-              {importLog.slice(0,3).map((e,i) => (
-                <span key={i} onClick={() => scrollToRow(e.Ma_Can)}
-                  style={{ background:'rgba(255,255,255,0.05)', border:'1px solid #2d3240', borderRadius:8, padding:'4px 10px', fontSize:11, whiteSpace:'nowrap', display:'flex', gap:5, alignItems:'center', cursor:'pointer', transition:'all 0.15s' }}
-                  onMouseEnter={ev => ev.currentTarget.style.borderColor='#38b274'}
-                  onMouseLeave={ev => ev.currentTarget.style.borderColor='#2d3240'}
-                  title={`Nhảy đến căn ${e.Ma_Can}`}
-                >
-                  <span style={{ color:'#38b274', fontWeight:700 }}>{e.Ma_Can}</span>
-                  <span style={{ color:'#555e7a' }}>·</span>
-                  <span style={{ color:'#8a9bb8', fontSize:10 }}>{formatTs(e.ts)}</span>
-                </span>
-              ))}
-            </>
-          )}
+  // Ba khối dưới đây hiện ở đầu trang VÀ trong khung xem ngang (điện thoại) — cùng một
+  // state nên tick / tìm / chọn bảng con ở đâu cũng là một.
+  // Ô ẩn căn + số căn đang hiện
+  const anCanJsx = (
+    <>
           <span style={{ fontSize:12, color:C.textMuted, whiteSpace:'nowrap' }}>{filtered.length} / {items.length} căn</span>
-        </div>
-      </div>
-
-      {/* AI Search */}
+    </>
+  );
+  // Ô tìm kiếm
+  const timKiemJsx = (
+    <>
       <div style={{ marginBottom: aiFilter ? 8 : 16 }}>
         <div style={{ position: 'relative' }}>
           <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 14 }}>✨</span>
@@ -340,12 +316,57 @@ function QuyShophouseInner({ overrideUserId, overrideRole, isViewAs = false } = 
           </div>
         )}
       </div>
+    </>
+  );
+  const congCuNgang = (
+    <>
+      <div style={{ display:'flex', alignItems:'center', gap:12, flexWrap:'wrap' }}>{anCanJsx}</div>
+      {timKiemJsx}
+    </>
+  );
+
+  return (
+    <div style={{ fontFamily: F, color: C.text }}>
+      {/* Header row */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, gap: 12, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <button onClick={openAdd} style={st.addBtn} className="sh-btn">+ Thêm Shophouse</button>
+          <button onClick={loadData} disabled={loading} style={st.reloadBtn} className="sh-btn" title="Tải lại">
+            {loading ? '...' : '↻'}
+          </button>
+          <NutXemNgang onClick={() => setXemNgang(true)} />
+        </div>
+        {/* Import Log — bên phải header */}
+        <div style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap', flex:1, justifyContent:'flex-end' }}>
+          {importLog.length > 0 && (
+            <>
+              <span style={{ fontSize:10, color:'#8a9bb8', fontWeight:600, textTransform:'uppercase', letterSpacing:'0.4px', whiteSpace:'nowrap' }}>📋</span>
+              {importLog.slice(0,3).map((e,i) => (
+                <span key={i} onClick={() => scrollToRow(e.Ma_Can)}
+                  style={{ background:'rgba(255,255,255,0.05)', border:'1px solid #2d3240', borderRadius:8, padding:'4px 10px', fontSize:11, whiteSpace:'nowrap', display:'flex', gap:5, alignItems:'center', cursor:'pointer', transition:'all 0.15s' }}
+                  onMouseEnter={ev => ev.currentTarget.style.borderColor='#38b274'}
+                  onMouseLeave={ev => ev.currentTarget.style.borderColor='#2d3240'}
+                  title={`Nhảy đến căn ${e.Ma_Can}`}
+                >
+                  <span style={{ color:'#38b274', fontWeight:700 }}>{e.Ma_Can}</span>
+                  <span style={{ color:'#555e7a' }}>·</span>
+                  <span style={{ color:'#8a9bb8', fontSize:10 }}>{formatTs(e.ts)}</span>
+                </span>
+              ))}
+            </>
+          )}
+          {anCanJsx}
+        </div>
+      </div>
+
+      {/* AI Search */}
+      {timKiemJsx}
 
       {error && <div style={st.errorBox}>{error}</div>}
       {loading && <div style={st.loadingBox}>Đang tải dữ liệu...</div>}
 
       {!loading && !error && (
-        <KhungNgang bat={xemNgang} onThoat={() => setXemNgang(false)} className="sh-table-wrap" style={st.tableWrap}>
+        <KhungNgang bat={xemNgang} onThoat={() => setXemNgang(false)} thanh={congCuNgang} className="sh-table-wrap" style={st.tableWrap}>
           <table style={st.table}>
             <thead>
               <tr>

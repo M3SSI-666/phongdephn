@@ -1207,6 +1207,110 @@ function QuyCanBanInner({
     return () => clearTimeout(id);
   }, [cuonCho, activeTag]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Ba khối dưới đây hiện ở đầu trang VÀ trong khung xem ngang (điện thoại) — cùng một
+  // state nên tick / tìm / chọn bảng con ở đâu cũng là một.
+  // Ô ẩn căn + số căn đang hiện
+  const anCanJsx = (
+    <>
+          <label style={{ display:'flex', alignItems:'center', gap:5, fontSize:12, color:'#8a9bb8', whiteSpace:'nowrap', cursor:'pointer', userSelect:'none' }} title="Ẩn các căn đã bán">
+            <input type="checkbox" checked={hideSold} onChange={e => setHideSold(e.target.checked)}
+              style={{ width:14, height:14, accentColor:'#38b274', cursor:'pointer' }} />
+            <span>Ẩn đã bán</span>
+          </label>
+          <label style={{ display:'flex', alignItems:'center', gap:5, fontSize:12, color:'#8a9bb8', whiteSpace:'nowrap', cursor:'pointer', userSelect:'none' }} title="Ẩn các căn dừng bán">
+            <input type="checkbox" checked={hidePausedRow} onChange={e => setHidePausedRow(e.target.checked)}
+              style={{ width:14, height:14, accentColor:'#38b274', cursor:'pointer' }} />
+            <span>Ẩn dừng bán</span>
+          </label>
+          <span style={{ fontSize:12, color:C.textMuted, whiteSpace:'nowrap' }}>{filtered.length} / {viewingCon ? conItems.length : items.length} căn</span>
+    </>
+  );
+  // Hàng bảng con
+  const bangConJsx = (
+    <>
+      <div className="cuon-ngang" style={{ display:'flex', alignItems:'center', gap:6, flexWrap: dt ? 'nowrap' : 'wrap', overflowX: dt ? 'auto' : undefined, marginBottom:12 }}>
+        {!dt && <span style={{ fontSize:12, color:'#8a9bb8', fontWeight:700, whiteSpace:'nowrap' }}>Bảng con:</span>}
+        <button onClick={() => setActiveTag(null)} style={activeTag === null ? st.tagChipActive : st.tagChip}>Tất cả</button>
+        {allTags.map((t, i) => (
+          <button key={t}
+            draggable
+            onDragStart={() => setKeoThe(i)}
+            onDragOver={e => e.preventDefault()}
+            onDrop={e => {
+              e.preventDefault();
+              // Thả vào NỬA TRÁI của chip đích = chèn trước, nửa phải = chèn sau.
+              const o = e.currentTarget.getBoundingClientRect();
+              const moi = doiViTri(allTags, keoThe, i, e.clientX > o.left + o.width / 2);
+              setKeoThe(null);
+              if (moi) luuTags(moi);
+            }}
+            onDragEnd={() => setKeoThe(null)}
+            onDoubleClick={() => doiTenThe(t)}
+            onContextMenu={e => { e.preventDefault(); xoaThe(t); }}
+            onClick={() => setActiveTag(activeTag === t ? null : t)}
+            title="Kéo để đổi thứ tự — nháy đúp để đổi tên — chuột phải để xoá"
+            style={{
+              ...(activeTag === t ? st.tagChipActive : st.tagChip),
+              cursor: 'grab',
+              opacity: keoThe === i ? 0.4 : 1,
+            }}>
+            {t}{tagCounts[t] ? ` (${tagCounts[t]})` : ''}
+          </button>
+        ))}
+        <button onClick={addCustomTag} style={{ ...st.tagChip, borderStyle:'dashed', color:'#38b274' }}>+ Thẻ</button>
+        {!dt && <span style={{ fontSize:11, color:'#6b7a94', marginLeft:4 }}>kéo để sắp lại · nháy đúp để đổi tên · chuột phải để xoá</span>}
+      </div>
+    </>
+  );
+  // Ô tìm kiếm
+  const timKiemJsx = (
+    <>
+      <div style={{ marginBottom: aiFilter ? 8 : 16 }}>
+        <div style={{ position:'relative' }}>
+          <span style={{ position:'absolute', left:12, top:'50%', transform:'translateY(-50%)', fontSize:14 }}>✨</span>
+          <input
+            type="text"
+            placeholder="VD: top 10 căn 2PN giá tốt nhất · 3PN bên P từ 80 đến 100m · trục 12 tầng cao..."
+            value={aiQuery}
+            onChange={e => setAiQuery(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && handleAiSearch()}
+            style={{ ...st.searchInput, paddingRight: 90 }}
+          />
+          {aiFilter ? (
+            <button onClick={() => { setAiFilter(null); setAiQuery(''); }} style={st.clearBtn}>&times;</button>
+          ) : (
+            <button
+              onClick={handleAiSearch}
+              disabled={aiSearching || !aiQuery.trim()}
+              style={{
+                position:'absolute', right:8, top:'50%', transform:'translateY(-50%)',
+                background: aiSearching || !aiQuery.trim() ? '#3a3f52' : 'linear-gradient(135deg,#38b274,#2a8a5a)',
+                border:'none', borderRadius:8, padding:'6px 14px', color:'#fff',
+                fontSize:12, fontWeight:700, cursor: aiSearching || !aiQuery.trim() ? 'default':'pointer', fontFamily:F,
+              }}
+            >{aiSearching ? '⟳ Đang tìm...' : '🔍 Tìm'}</button>
+          )}
+        </div>
+        {aiFilter && (
+          <div style={{ background:'rgba(56,178,116,0.12)', border:'1px solid rgba(56,178,116,0.3)', borderRadius:8, padding:'8px 14px', marginTop:8, display:'flex', alignItems:'center', justifyContent:'space-between', fontSize:13 }}>
+            <span style={{ color:'#38b274' }}>
+              ✅ Đang lọc: <strong>{buildFilterSummary(aiFilter)}</strong>
+              <span style={{ color:'#8a9bb8', fontWeight:400, marginLeft:8 }}>· {filtered.length} căn phù hợp</span>
+            </span>
+            <button onClick={() => { setAiFilter(null); setAiQuery(''); }} style={{ background:'none', border:'none', color:'#8a9bb8', cursor:'pointer', fontSize:18, lineHeight:1 }}>×</button>
+          </div>
+        )}
+      </div>
+    </>
+  );
+  const congCuNgang = (
+    <>
+      <div style={{ display:'flex', alignItems:'center', gap:12, flexWrap:'wrap' }}>{anCanJsx}</div>
+      {bangConJsx}
+      {timKiemJsx}
+    </>
+  );
+
   return (
     <div style={{ fontFamily: F, color: '#e2e8f0' }}>
       <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom: dt ? 10 : 16, gap: dt ? 8 : 12, flexWrap:'wrap' }}>
@@ -1264,97 +1368,21 @@ function QuyCanBanInner({
               ))}
             </>
           )}
-          <label style={{ display:'flex', alignItems:'center', gap:5, fontSize:12, color:'#8a9bb8', whiteSpace:'nowrap', cursor:'pointer', userSelect:'none' }} title="Ẩn các căn đã bán">
-            <input type="checkbox" checked={hideSold} onChange={e => setHideSold(e.target.checked)}
-              style={{ width:14, height:14, accentColor:'#38b274', cursor:'pointer' }} />
-            <span>Ẩn đã bán</span>
-          </label>
-          <label style={{ display:'flex', alignItems:'center', gap:5, fontSize:12, color:'#8a9bb8', whiteSpace:'nowrap', cursor:'pointer', userSelect:'none' }} title="Ẩn các căn dừng bán">
-            <input type="checkbox" checked={hidePausedRow} onChange={e => setHidePausedRow(e.target.checked)}
-              style={{ width:14, height:14, accentColor:'#38b274', cursor:'pointer' }} />
-            <span>Ẩn dừng bán</span>
-          </label>
-          <span style={{ fontSize:12, color:C.textMuted, whiteSpace:'nowrap' }}>{filtered.length} / {viewingCon ? conItems.length : items.length} căn</span>
+          {anCanJsx}
         </div>
       </div>
 
       {/* Bảng hàng con (tag) — kho riêng của từng user */}
-      <div className="cuon-ngang" style={{ display:'flex', alignItems:'center', gap:6, flexWrap: dt ? 'nowrap' : 'wrap', overflowX: dt ? 'auto' : undefined, marginBottom:12 }}>
-        {!dt && <span style={{ fontSize:12, color:'#8a9bb8', fontWeight:700, whiteSpace:'nowrap' }}>Bảng con:</span>}
-        <button onClick={() => setActiveTag(null)} style={activeTag === null ? st.tagChipActive : st.tagChip}>Tất cả</button>
-        {allTags.map((t, i) => (
-          <button key={t}
-            draggable
-            onDragStart={() => setKeoThe(i)}
-            onDragOver={e => e.preventDefault()}
-            onDrop={e => {
-              e.preventDefault();
-              // Thả vào NỬA TRÁI của chip đích = chèn trước, nửa phải = chèn sau.
-              const o = e.currentTarget.getBoundingClientRect();
-              const moi = doiViTri(allTags, keoThe, i, e.clientX > o.left + o.width / 2);
-              setKeoThe(null);
-              if (moi) luuTags(moi);
-            }}
-            onDragEnd={() => setKeoThe(null)}
-            onDoubleClick={() => doiTenThe(t)}
-            onContextMenu={e => { e.preventDefault(); xoaThe(t); }}
-            onClick={() => setActiveTag(activeTag === t ? null : t)}
-            title="Kéo để đổi thứ tự — nháy đúp để đổi tên — chuột phải để xoá"
-            style={{
-              ...(activeTag === t ? st.tagChipActive : st.tagChip),
-              cursor: 'grab',
-              opacity: keoThe === i ? 0.4 : 1,
-            }}>
-            {t}{tagCounts[t] ? ` (${tagCounts[t]})` : ''}
-          </button>
-        ))}
-        <button onClick={addCustomTag} style={{ ...st.tagChip, borderStyle:'dashed', color:'#38b274' }}>+ Thẻ</button>
-        {!dt && <span style={{ fontSize:11, color:'#6b7a94', marginLeft:4 }}>kéo để sắp lại · nháy đúp để đổi tên · chuột phải để xoá</span>}
-      </div>
+      {bangConJsx}
 
       {/* AI Search */}
-      <div style={{ marginBottom: aiFilter ? 8 : 16 }}>
-        <div style={{ position:'relative' }}>
-          <span style={{ position:'absolute', left:12, top:'50%', transform:'translateY(-50%)', fontSize:14 }}>✨</span>
-          <input
-            type="text"
-            placeholder="VD: top 10 căn 2PN giá tốt nhất · 3PN bên P từ 80 đến 100m · trục 12 tầng cao..."
-            value={aiQuery}
-            onChange={e => setAiQuery(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && handleAiSearch()}
-            style={{ ...st.searchInput, paddingRight: 90 }}
-          />
-          {aiFilter ? (
-            <button onClick={() => { setAiFilter(null); setAiQuery(''); }} style={st.clearBtn}>&times;</button>
-          ) : (
-            <button
-              onClick={handleAiSearch}
-              disabled={aiSearching || !aiQuery.trim()}
-              style={{
-                position:'absolute', right:8, top:'50%', transform:'translateY(-50%)',
-                background: aiSearching || !aiQuery.trim() ? '#3a3f52' : 'linear-gradient(135deg,#38b274,#2a8a5a)',
-                border:'none', borderRadius:8, padding:'6px 14px', color:'#fff',
-                fontSize:12, fontWeight:700, cursor: aiSearching || !aiQuery.trim() ? 'default':'pointer', fontFamily:F,
-              }}
-            >{aiSearching ? '⟳ Đang tìm...' : '🔍 Tìm'}</button>
-          )}
-        </div>
-        {aiFilter && (
-          <div style={{ background:'rgba(56,178,116,0.12)', border:'1px solid rgba(56,178,116,0.3)', borderRadius:8, padding:'8px 14px', marginTop:8, display:'flex', alignItems:'center', justifyContent:'space-between', fontSize:13 }}>
-            <span style={{ color:'#38b274' }}>
-              ✅ Đang lọc: <strong>{buildFilterSummary(aiFilter)}</strong>
-              <span style={{ color:'#8a9bb8', fontWeight:400, marginLeft:8 }}>· {filtered.length} căn phù hợp</span>
-            </span>
-            <button onClick={() => { setAiFilter(null); setAiQuery(''); }} style={{ background:'none', border:'none', color:'#8a9bb8', cursor:'pointer', fontSize:18, lineHeight:1 }}>×</button>
-          </div>
-        )}
-      </div>
+      {timKiemJsx}
 
       {error && <div style={st.errorBox}>{error}</div>}
       {loading && <div style={st.loadingBox}>Đang tải dữ liệu...</div>}
 
       {!loading && !error && (
-        <KhungNgang bat={xemNgang} onThoat={() => setXemNgang(false)} className="cb-table-wrap" style={st.tableWrap}>
+        <KhungNgang bat={xemNgang} onThoat={() => setXemNgang(false)} thanh={congCuNgang} className="cb-table-wrap" style={st.tableWrap}>
           <table style={st.table}>
             <thead>
               <tr>

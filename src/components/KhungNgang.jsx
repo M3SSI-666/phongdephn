@@ -36,6 +36,11 @@ const CSS = `
   }
   .kt-thanh-ngang .kt-thoat-ngang { border-color: ${C.primary}; background: ${C.primary}; color: #fff; }
   .kt-thanh-ngang span { color: #8a9bb8; font-size: 12px; font-weight: 700; min-width: 42px; text-align: center; }
+  .kt-cong-cu-ngang {
+    position: sticky; left: 0; width: calc(100vh - 16px); margin-bottom: 8px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  @supports (height: 100dvh) { .kt-cong-cu-ngang { width: calc(100dvh - 16px); } }
   /* Nút mở xem ngang: chỉ điện thoại. */
   .kt-nut-ngang {
     height: 40px; padding: 0 12px; border-radius: 10px; border: 1.5px solid #3a3f52; background: #22263a;
@@ -59,7 +64,9 @@ export function NutXemNgang({ onClick, style }) {
   );
 }
 
-export default function KhungNgang({ bat, onThoat, className, style, children }) {
+// thanh: công cụ riêng của bảng (tìm kiếm, ẩn căn, bảng con...) hiện dưới thanh zoom, KHÔNG bị
+// zoom theo bảng và luôn bám mép trái khi vuốt ngang bảng.
+export default function KhungNgang({ bat, onThoat, className, style, thanh, children }) {
   const [tyLe, setTyLe] = useState(ZOOM_MAC_DINH);
   useEffect(() => { if (bat) setTyLe(ZOOM_MAC_DINH); }, [bat]);
   if (!bat) return <div className={className} style={style}>{children}</div>;
@@ -72,6 +79,7 @@ export default function KhungNgang({ bat, onThoat, className, style, children })
         <button onClick={() => setTyLe((z) => kepZoom(z + ZOOM_BUOC))} title="Phóng to">+</button>
         {tyLe !== ZOOM_MAC_DINH && <button onClick={() => setTyLe(ZOOM_MAC_DINH)} title="Về 50%">50%</button>}
       </div>
+      {thanh && <div className="kt-cong-cu-ngang">{thanh}</div>}
       {/* --kt-z: để CSS bù độ dày đường kẻ theo tỉ lệ zoom (xem .kt-xem-ngang td). */}
       <div style={{ zoom: tyLe, '--kt-z': tyLe }}>{children}</div>
     </div>
