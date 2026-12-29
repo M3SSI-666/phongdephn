@@ -21,6 +21,7 @@ const F = "'Quicksand', 'Nunito', 'Segoe UI', sans-serif";
 
 // ngan: tên tab trên điện thoại — tên đầy đủ làm hàng tab tràn khỏi màn hình.
 const TABS = [
+  { key: 'task',      label: '📌 Task',        ngan: '📌 Task' },
   { key: 'khach',     label: 'Khách hàng',    ngan: 'Khách' },
   { key: 'thue',      label: 'Quỹ Căn Thuê',  ngan: 'Thuê' },
   { key: 'ban',       label: 'Quỹ Căn Bán',   ngan: 'Bán' },
@@ -28,7 +29,6 @@ const TABS = [
   { key: 'shophouse', label: 'Quỹ Shophouse', ngan: 'Shophouse' },
   { key: 'data',      label: 'Data',          ngan: 'Data', adminOnly: true },
 ];
-const KHOA_TAB = 'phongdephn.tab';
 
 const ROLE_LABEL = { admin:'Admin', staff:'User', viewer:'Chỉ xem', pending:'Chờ duyệt' };
 const ROLE_COLOR = { admin:'#9F7AEA', staff:'#38b274', viewer:'#63b3ed', pending:'#F6AD55' };
@@ -43,14 +43,8 @@ function TimesCityApp() {
   const [searchParams] = useSearchParams();
   const { user } = useUser();
   const { signOut } = useClerk();
-  // Nhớ tab đang mở trên máy này: mở app lại là về đúng chỗ đang làm, không phải bấm lại.
-  const [activeTab, setActiveTabRaw] = useState(() => {
-    try { return localStorage.getItem(KHOA_TAB) || 'khach'; } catch { return 'khach'; }
-  });
-  const setActiveTab = (k) => {
-    setActiveTabRaw(k);
-    try { localStorage.setItem(KHOA_TAB, k); } catch { /* chế độ ẩn danh */ }
-  };
+  // Mở app LUÔN vào Task — việc trong ngày là thứ cần nhìn đầu tiên.
+  const [activeTab, setActiveTab] = useState('task');
   const dt = useLaDienThoai();
 
   const role = user?.publicMetadata?.role || 'staff';
@@ -65,7 +59,7 @@ function TimesCityApp() {
 
   const visibleTabs = TABS.filter((t) => !t.adminOnly || isAdmin);
   // Tab đã nhớ mà người này không được xem (vd Data của admin) -> về Khách.
-  const tabHienTai = visibleTabs.some(t => t.key === activeTab) ? activeTab : 'khach';
+  const tabHienTai = visibleTabs.some(t => t.key === activeTab) ? activeTab : 'task';
 
   // Gắn role vào mọi POST quỹ căn (server chặn ghi bảng hàng công ty nếu không phải admin).
   useEffect(() => { setClientRole(role); }, [role]);
@@ -166,7 +160,8 @@ function TimesCityApp() {
       {/* Content */}
       <div style={{ ...s.content, ...(dt ? { padding:'10px 8px' } : {}) }}>
         <Suspense fallback={<div style={s.dangTaiTab}>Đang tải...</div>}>
-        {tabHienTai === 'khach'     && <KhachTimesContent overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
+        {tabHienTai === 'task'      && <KhachTimesContent cheDo="task"  overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
+        {tabHienTai === 'khach'     && <KhachTimesContent cheDo="khach" overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
         {tabHienTai === 'thue'      && <QuyCanThueContent   overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
         {tabHienTai === 'ban'       && <QuyCanBanContent    overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
         {tabHienTai === 'dapthong'  && <QuyDapThongContent  overrideUserId={effectiveUserId} overrideRole={role} isViewAs={!!viewAsId} />}
