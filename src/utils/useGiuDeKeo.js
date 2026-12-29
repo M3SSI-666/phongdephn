@@ -49,7 +49,7 @@ export function useGiuDeKeo({ thuocTinh, onBatDau, onQua, onTha, onHuy }) {
         chanNoi(e);
         const s = st.current;
         clearTimeout(s.hen);
-        if (e.touches.length !== 1) return;   // 2 ngón = đang zoom
+        if (e.touches.length !== 1) return;   // 2 ngón: không phải kéo dòng
         const t = e.touches[0];
         s.x = t.clientX; s.y = t.clientY; s.keo = false;
         if (ngay) batDau(); else s.hen = setTimeout(batDau, GIU_MS);

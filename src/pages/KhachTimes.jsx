@@ -394,7 +394,7 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
         border-bottom: calc(1px / var(--kt-z, 1)) solid #4a5168 !important;
       }
       .kt-xem-ngang .kt-task-row { outline: calc(1px / var(--kt-z, 1)) solid #3a4258; }
-      /* Chụm 2 ngón để zoom: tắt zoom của trình duyệt trong khung, tự tính tỉ lệ. */
+      /* Không cho chụm 2 ngón phóng to trong khung xem ngang — zoom chỉ bằng nút − / +. */
       .kt-xem-ngang { touch-action: pan-x pan-y; }
       /* Màn hình cảm ứng: giữ dòng là để nhấc lên kéo, không bôi đen chữ / bật menu sao chép. */
       @media (hover: none) {
@@ -1770,33 +1770,23 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
 
 // ── Khung xem ngang (điện thoại) ──
 // Tắt: div bình thường. Bật: xoay 90° phủ kín màn hình (.kt-xem-ngang) + thanh Thoát / − / + .
-// Chụm 2 ngón để zoom: khoảng cách 2 ngón không đổi khi xoay nên tính thẳng trên toạ độ
-// màn hình được; trình duyệt không tự zoom trong khung (touch-action: pan-x pan-y).
-const ZOOM_MIN = 0.25, ZOOM_MAX = 2.5, ZOOM_BUOC = 0.05;
+// Mỗi lần mở xem ngang bắt đầu ở 50%. Zoom CHỈ bằng nút − / +: chụm 2 ngón không đổi cỡ
+// (touch-action: pan-x pan-y cũng chặn trình duyệt tự phóng to cả trang trong khung).
+const ZOOM_MIN = 0.25, ZOOM_MAX = 2.5, ZOOM_BUOC = 0.05, ZOOM_MAC_DINH = 0.5;
 const kepZoom = (z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(z * 100) / 100));
-const khoangCach = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 
 function KhungNgang({ bat, onThoat, className, style, children }) {
-  const [tyLe, setTyLe] = useState(1);
-  const chum = useRef(null);
+  const [tyLe, setTyLe] = useState(ZOOM_MAC_DINH);
+  useEffect(() => { if (bat) setTyLe(ZOOM_MAC_DINH); }, [bat]);
   if (!bat) return <div className={className} style={style}>{children}</div>;
   return (
-    <div
-      className={`${className} kt-xem-ngang`}
-      style={style}
-      onTouchStart={(e) => { if (e.touches.length === 2) chum.current = { d: khoangCach(e.touches), z: tyLe }; }}
-      onTouchMove={(e) => {
-        if (e.touches.length !== 2 || !chum.current || !chum.current.d) return;
-        setTyLe(kepZoom(chum.current.z * khoangCach(e.touches) / chum.current.d));
-      }}
-      onTouchEnd={(e) => { if (e.touches.length < 2) chum.current = null; }}
-    >
+    <div className={`${className} kt-xem-ngang`} style={style}>
       <div className="kt-thanh-ngang">
         <button onClick={onThoat} className="kt-thoat-ngang">✕ Thoát</button>
         <button onClick={() => setTyLe((z) => kepZoom(z - ZOOM_BUOC))} title="Thu nhỏ">−</button>
         <span>{Math.round(tyLe * 100)}%</span>
         <button onClick={() => setTyLe((z) => kepZoom(z + ZOOM_BUOC))} title="Phóng to">+</button>
-        {tyLe !== 1 && <button onClick={() => setTyLe(1)} title="Về 100%">100%</button>}
+        {tyLe !== ZOOM_MAC_DINH && <button onClick={() => setTyLe(ZOOM_MAC_DINH)} title="Về 50%">50%</button>}
       </div>
       {/* --kt-z: để CSS bù độ dày đường kẻ theo tỉ lệ zoom (xem .kt-xem-ngang td). */}
       <div style={{ zoom: tyLe, '--kt-z': tyLe }}>{children}</div>
