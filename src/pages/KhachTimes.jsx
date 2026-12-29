@@ -1,19 +1,8 @@
 import { Fragment, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUser } from '@clerk/clerk-react';
-import {
-  ReactFlow,
-  ReactFlowProvider,
-  Background,
-  Controls,
-  Handle,
-  Position,
-  applyNodeChanges,
-} from '@xyflow/react';
-import dagre from '@dagrejs/dagre';
-import '@xyflow/react/dist/style.css';
 import { C } from '../utils/theme';
-import { fetchKhachTimes, postKhachTimes, parseSearchQuery, fetchKhachTimesKhu, postKhachTimesKhu, fetchTasks, postTask } from '../utils/api';
+import { fetchKhachTimes, postKhachTimes, fetchKhachTimesKhu, postKhachTimesKhu, fetchTasks, postTask } from '../utils/api';
 import { sapXepTask, keoTask, thuTuTiepTheo } from '../utils/taskOrder';
 // Dùng lại nguyên validator của thẻ bảng con bên Quỹ Căn (đã có unit test ở
 // test/conTagState.test.js: chặn tên rỗng, dấu phẩy, đầu = + - @, trùng không phân biệt
@@ -106,26 +95,6 @@ function getTodayStr() {
   const dd = d.getDate().toString().padStart(2, '0');
   const mm = (d.getMonth() + 1).toString().padStart(2, '0');
   return `${dd}/${mm}/${d.getFullYear()}`;
-}
-
-// ── Khoá nhóm Mind Map (kiểu khách / phòng ngủ / nội thất) ──
-// Dùng chung cho cây Mind Map và logic kéo-thả sắp xếp.
-function mmKieuOf(it) {
-  const s = String(it.SDT ?? '').trim().toUpperCase();
-  return s === 'KẾT HỢP' || s === 'KET HOP' ? 'KẾT HỢP' : 'KHÁCH CHỦ ĐỘNG';
-}
-function mmPnKeyOf(it) {
-  return String(it.Phong_Ngu ?? '').trim() || '(chưa rõ)';
-}
-function mmNtKeyOf(it) {
-  const v = String(it.Noi_That ?? '').trim().toLowerCase();
-  if (!v) return '(chưa rõ)';
-  if (v.includes('full')) return 'Full đồ';
-  if (v.includes('không') || v.includes('khong')) return 'Không đồ';
-  return '(chưa rõ)';
-}
-function mmGroupKey(it) {
-  return `${mmKieuOf(it)}|${mmPnKeyOf(it)}|${mmNtKeyOf(it)}`;
 }
 
 const EMPTY_FORM = {
@@ -323,11 +292,9 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
 
   const [search, setSearch] = useState('');
   const [aiFilter, setAiFilter] = useState(null);   // tiêu chí AI đã nhận dạng (null = chưa dùng AI)
-  const [aiSearching, setAiSearching] = useState(false);
   const [activeSubTab, setActiveSubTab] = useState('ban'); // mặc định mở tab Khách bán
   const [filterTrangThai, setFilterTrangThai] = useState([]);
-  const [viewMode, setViewMode] = useState('table'); // 'table' | 'mindmap' — chỉ dùng cho tab thuê
-  const [mmCollapsed, setMmCollapsed] = useState(() => new Set()); // node-key đang bị thu (cấp 1, cấp 2)
+  const [xemNgang, setXemNgang] = useState(false); // điện thoại: xoay bảng khách nằm ngang
 
   // ── Khu vực (chỉ tab Khách Homestay) ──
   const [activeKhu, setActiveKhu] = useState(null);  // null = xem tất cả khu
@@ -389,6 +356,41 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
         .kt-header-row { flex-direction: column !important; gap: 10px !important; align-items: stretch !important; }
         .kt-filter-row { flex-direction: column !important; gap: 8px !important; }
       }
+      /* Task trên điện thoại: 7 cột chia nhau 360px thì cột "Công việc" còn đúng 1 ký tự,
+         chữ xếp dọc. Xếp lại: công việc chiếm hết bề ngang, thời gian + ghi chú xuống dòng
+         dưới, nút màu / xoá dồn sang phải. Bỏ dòng tiêu đề cột. */
+      @media (max-width: 767px) {
+        .kt-task-head { display: none !important; }
+        .kt-task-row {
+          grid-template-columns: 18px 18px 22px minmax(0, 1fr) auto !important;
+          grid-template-areas: "tay stt xong cv nut" ". . . tg nut" ". . . gc nut";
+          row-gap: 4px !important; column-gap: 8px !important; padding: 10px 8px !important;
+        }
+        .kt-task-row > :nth-child(1) { grid-area: tay; }
+        .kt-task-row > :nth-child(2) { grid-area: stt; }
+        .kt-task-row > :nth-child(3) { grid-area: xong; }
+        .kt-task-row > :nth-child(4) { grid-area: cv; }
+        .kt-task-row > :nth-child(5) { grid-area: tg; }
+        .kt-task-row > :nth-child(6) { grid-area: gc; }
+        .kt-task-row > :nth-child(7) { grid-area: nut; align-self: center; }
+        .kt-task-row > :nth-child(5), .kt-task-row > :nth-child(6) { border-left: none !important; padding-left: 0 !important; }
+        .kt-task-row > :nth-child(5) span, .kt-task-row > :nth-child(6) span { text-align: left !important; }
+      }
+      /* Xem ngang: xoay cả bảng 90° phủ toàn màn hình — xem như cầm ngang máy kể cả
+         khi điện thoại đang khoá xoay. */
+      .kt-xem-ngang {
+        position: fixed; top: 0; left: 100vw; width: 100vh; height: 100vw; z-index: 3000;
+        transform: rotate(90deg); transform-origin: top left;
+        background: #0f1117 !important; overflow: auto; -webkit-overflow-scrolling: touch; padding: 8px;
+        border-radius: 0 !important; animation: none !important;
+      }
+      .kt-thoat-ngang {
+        position: sticky; left: 0; top: 0; z-index: 5; margin-bottom: 8px; padding: 8px 14px;
+        border-radius: 10px; border: 1.5px solid ${C.primary}; background: ${C.primary}; color: #fff;
+        font-weight: 700; font-size: 13px; font-family: ${F}; cursor: pointer;
+      }
+      .kt-nut-ngang { width: auto !important; padding: 0 12px; font-size: 13px !important; white-space: nowrap; }
+      @media (min-width: 768px) { .kt-nut-ngang { display: none !important; } }
     `;
     document.head.appendChild(style);
     return () => document.head.removeChild(style);
@@ -607,10 +609,7 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
   const isBanTab = activeSubTab === 'ban';
   // Tab Khách Homestay: ẩn cột/trường "Nội thất" và "Slot".
   const isHomestayTab = activeSubTab === 'homestay';
-  // Tab Khách thuê: cho phép chế độ xem Mind Map.
   const isThueTab = activeSubTab === 'thue';
-  // Tab cho phép chế độ xem Mind Map: Khách thuê và Khách bán.
-  const isMindMapTab = isThueTab || isBanTab;
   // Hai tab này chia bảng thành dải theo dòng căn khách đang hỏi (1N, 2N...). Homestay thì
   // không: bên đó đã chia theo khu vực rồi, chồng thêm một kiểu chia nữa là rối.
   const nhomTheoPhongNgu = isThueTab || isBanTab;
@@ -745,56 +744,8 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
     return { homNay, khoang, boQua };
   }, [filtered, tuNgay, denNgay]);
 
-  // ── Dữ liệu cây cho chế độ Mind Map (tab Khách thuê) ──
-  // Cấp 1: Kiểu khách (KẾT HỢP / KHÁCH CHỦ ĐỘNG) → Cấp 2: số phòng ngủ
-  // → Cấp 3: nội thất (Full đồ / Không đồ / (chưa rõ)) → Cấp 4: khách.
-  const mindMapTree = useMemo(() => {
-    // Gom theo kiểu khách → PN → nội thất.
-    const groups = { 'KẾT HỢP': {}, 'KHÁCH CHỦ ĐỘNG': {} };
-    for (const it of filtered) {
-      const kieu = mmKieuOf(it);
-      const pnKey = mmPnKeyOf(it);
-      const ntKey = mmNtKeyOf(it);
-      if (!groups[kieu][pnKey]) groups[kieu][pnKey] = {};
-      if (!groups[kieu][pnKey][ntKey]) groups[kieu][pnKey][ntKey] = [];
-      groups[kieu][pnKey][ntKey].push(it);
-    }
-    // Chuyển thành mảng có thứ tự, PN sắp tăng dần (số trước, '(chưa rõ)' cuối).
-    const pnSort = (a, b) => {
-      if (a === '(chưa rõ)') return 1;
-      if (b === '(chưa rõ)') return -1;
-      const na = parseFloat(a), nb = parseFloat(b);
-      if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
-      return a.localeCompare(b);
-    };
-    // Thứ tự nội thất cố định: Full đồ → Không đồ → (chưa rõ).
-    const ntOrder = ['Full đồ', 'Không đồ', '(chưa rõ)'];
-    const ntSort = (a, b) => ntOrder.indexOf(a) - ntOrder.indexOf(b);
-    return ['KẾT HỢP', 'KHÁCH CHỦ ĐỘNG'].map((kieu) => {
-      const pnGroups = Object.keys(groups[kieu]).sort(pnSort).map((pn) => {
-        const ntGroups = Object.keys(groups[kieu][pn]).sort(ntSort).map((nt) => ({
-          nt,
-          khach: groups[kieu][pn][nt],
-          count: groups[kieu][pn][nt].length,
-        }));
-        const count = ntGroups.reduce((sum, g) => sum + g.count, 0);
-        return { pn, ntGroups, count };
-      });
-      const total = pnGroups.reduce((sum, g) => sum + g.count, 0);
-      return { kieu, pnGroups, total };
-    });
-  }, [filtered]);
-
-  const toggleMmNode = useCallback((key) => {
-    setMmCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key); else next.add(key);
-      return next;
-    });
-  }, []);
-
   // Đổi tab: mỗi tab có bộ trạng thái riêng nên phải xoá bộ lọc trạng thái cũ,
-  // tránh việc lọc của tab trước (vd Mind Map set 'Tư vấn, gửi căn') làm tab mới
+  // tránh việc lọc của tab trước (vd Khách thuê đặt sẵn 'Tư vấn, gửi căn') làm tab mới
   // (vd Homestay) không khớp trạng thái nào → hiện "Không tìm thấy kết quả".
   // Riêng tab Khách bán / Khách thuê mặc định chọn sẵn 'Tư vấn, gửi căn' và 'Dẫn khách'.
   useEffect(() => {
@@ -950,32 +901,6 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
     if (!full) return;
     persistOrder(full);
   }, [dragRowIndex, filtered, spreadToTab, persistOrder]);
-
-  // Đẩy 1 khách lên/xuống 1 bậc trong cùng nhóm (kiểu/PN/nội thất) trên Mind Map.
-  // groupRows: mảng _rowIndex các khách cùng nhóm theo thứ tự hiện tại.
-  // idx: vị trí khách đang đẩy; dir: -1 lên, +1 xuống.
-  const handleMindMapReorder = useCallback((groupRows, idx, dir) => {
-    if (!Array.isArray(groupRows) || groupRows.length < 2) return;
-    const target = idx + dir;
-    if (target < 0 || target >= groupRows.length) return;
-    // Hoán đổi để ra thứ tự mới của nhóm.
-    const newGroupOrder = [...groupRows];
-    [newGroupOrder[idx], newGroupOrder[target]] = [newGroupOrder[target], newGroupOrder[idx]];
-    // Đặt thứ tự mới vào đúng các vị trí cũ của nhóm trong danh sách phẳng.
-    const order = [...filtered];
-    const groupSet = new Set(groupRows);
-    const slots = [];
-    order.forEach((it, i) => { if (groupSet.has(it._rowIndex)) slots.push(i); });
-    if (slots.length !== newGroupOrder.length) return;
-    const byRow = new Map(filtered.map((it) => [it._rowIndex, it]));
-    slots.forEach((slotIdx, k) => { order[slotIdx] = byRow.get(newGroupOrder[k]); });
-    // Phải qua spreadToTab y như handleDrop: Mind Map luôn chạy kèm bộ lọc trạng thái, đánh
-    // số thẳng trên `filtered` là bỏ quên khách đang bị ẩn và làm hỏng thứ tự chung của tab.
-    const full = spreadToTab(order);
-    if (!full) return;
-    persistOrder(full);
-  }, [filtered, spreadToTab, persistOrder]);
-
 
   const openAdd = () => {
     setEditItem(null);
@@ -1149,7 +1074,7 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
       <div style={showHeader ? s.container : { padding: '0' }}>
         {!taskMode && (
         <div className="kt-header-row" style={s.titleRow}>
-          {/* Hàng 1: chỉ 3 tab khách. Hàng 2: thêm khách CỦA TAB ĐANG MỞ + tải lại + Bảng/Mind Map. */}
+          {/* Hàng 1: chỉ 3 tab khách. Hàng 2: thêm khách CỦA TAB ĐANG MỞ + tải lại + xem ngang (điện thoại). */}
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', width: '100%' }}>
             <div className="kt-subtabs-row" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', width: '100%' }}>
               {SUB_TABS.map((tab) => (
@@ -1167,35 +1092,8 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
             <button onClick={loadData} disabled={loading} style={s.reloadBtn} className="kt-btn" title="Tải lại">
               {loading ? '...' : '↻'}
             </button>
-            {/* Chuyển chế độ xem: Bảng / Mind Map — tab Khách thuê và Khách bán */}
-            {isMindMapTab && (
-              <div style={{ display: 'flex', gap: 8 }}>
-                {[
-                  { key: 'table', label: '☰ Bảng' },
-                  { key: 'mindmap', label: '🗺 Mind Map' },
-                ].map((m) => (
-                  <button
-                    key={m.key}
-                    onClick={() => {
-                      if (m.key === 'mindmap' && viewMode !== 'mindmap') {
-                        setFilterTrangThai(['Tư vấn, gửi căn', 'Dẫn khách']);
-                      }
-                      setViewMode(m.key);
-                    }}
-                    className="kt-btn"
-                    style={{
-                      padding: '7px 16px', borderRadius: 10, fontSize: 13, fontWeight: 700,
-                      cursor: 'pointer', fontFamily: F, transition: 'all 0.15s',
-                      border: `1.5px solid ${viewMode === m.key ? C.primary : '#3a3f52'}`,
-                      background: viewMode === m.key ? C.primary : 'transparent',
-                      color: viewMode === m.key ? '#fff' : '#8a9bb8',
-                    }}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-            )}
+            {/* Điện thoại dọc thì bảng chật: xoay cả bảng nằm ngang cho dễ đọc. */}
+            <button onClick={() => setXemNgang(true)} style={s.reloadBtn} className="kt-btn kt-nut-ngang" title="Xem bảng theo chiều ngang">⟳ Xem ngang</button>
           </div>
         </div>
         )}
@@ -1346,7 +1244,7 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
             )}
 
             {taskSorted.length > 0 && (
-              <div style={s.taskHeadRow}>
+              <div className="kt-task-head" style={s.taskHeadRow}>
                 <span />
                 <span style={s.taskColHead}>STT</span>
                 <span style={s.taskColHead}>Xong</span>
@@ -1389,6 +1287,7 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
               return (
                 <div
                   key={task.Id}
+                  className="kt-task-row"
                   // Tắt kéo khi đang sửa: hàng draggable nuốt thao tác bôi đen chữ trong ô.
                   draggable={!editing}
                   onDragStart={() => setTaskDragIdx(i)}
@@ -1500,23 +1399,12 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
         {!taskMode && error && <div style={s.errorBox}>{error}</div>}
         {!taskMode && loading && <div style={s.loadingBox}>Đang tải dữ liệu...</div>}
 
-        {/* Mind Map view — tab Khách thuê và Khách bán */}
-        {!taskMode && !loading && !error && isMindMapTab && viewMode === 'mindmap' && (
-          <MindMapFlow
-            tree={mindMapTree}
-            collapsed={mmCollapsed}
-            onToggleNode={toggleMmNode}
-            onEdit={openEdit}
-            onDelete={setDeleteTarget}
-            canDrag={canDrag}
-            onReorderCustomer={handleMindMapReorder}
-            detailFields={isBanTab ? DETAIL_FIELDS_BAN : DETAIL_FIELDS}
-          />
-        )}
-
         {/* Table */}
-        {!taskMode && !loading && !error && !(isMindMapTab && viewMode === 'mindmap') && (
-          <div className="kt-table-wrap" style={s.tableWrap}>
+        {!taskMode && !loading && !error && (
+          <div className={xemNgang ? 'kt-table-wrap kt-xem-ngang' : 'kt-table-wrap'} style={s.tableWrap}>
+            {xemNgang && (
+              <button onClick={() => setXemNgang(false)} className="kt-btn kt-thoat-ngang">✕ Thoát xem ngang</button>
+            )}
             <table style={s.table}>
               <thead>
                 <tr>
@@ -1858,360 +1746,6 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
         </div>
       )}
     </div>
-  );
-}
-
-// ── Mind Map (cây ngang React Flow) cho tab Khách thuê ──
-
-// Kích thước node mặc định để dagre tính layout.
-const MM_NODE_W = 230;
-const MM_NODE_H = 46;
-
-// Dùng dagre tính vị trí node cho cây ngang (trái → phải).
-function getLayoutedElements(nodes, edges) {
-  const g = new dagre.graphlib.Graph();
-  g.setDefaultEdgeLabel(() => ({}));
-  g.setGraph({ rankdir: 'LR', nodesep: 32, ranksep: 90, marginx: 20, marginy: 20 });
-
-  nodes.forEach((n) => {
-    g.setNode(n.id, { width: n.width || MM_NODE_W, height: n.height || MM_NODE_H });
-  });
-  edges.forEach((e) => g.setEdge(e.source, e.target));
-
-  dagre.layout(g);
-
-  const laid = nodes.map((n) => {
-    const pos = g.node(n.id);
-    const w = n.width || MM_NODE_W;
-    const h = n.height || MM_NODE_H;
-    return {
-      ...n,
-      sourcePosition: 'right',
-      targetPosition: 'left',
-      // dagre trả tâm node → quy về góc trên-trái cho react-flow.
-      position: { x: pos.x - w / 2, y: pos.y - h / 2 },
-    };
-  });
-
-  // Giãn khoảng cách dọc giữa 2 nhánh gốc (KẾT HỢP / KHÁCH CHỦ ĐỘNG):
-  // sắp các nhánh theo y trung bình, đẩy mỗi nhánh phía dưới xuống thêm BRANCH_GAP.
-  const BRANCH_GAP = 140;
-  const branchMinY = {};
-  laid.forEach((n) => {
-    const b = n._branch;
-    if (b == null) return;
-    if (branchMinY[b] === undefined || n.position.y < branchMinY[b]) {
-      branchMinY[b] = n.position.y;
-    }
-  });
-  const orderedBranches = Object.keys(branchMinY).sort(
-    (a, b) => branchMinY[a] - branchMinY[b]
-  );
-  const branchShift = {};
-  orderedBranches.forEach((b, i) => {
-    branchShift[b] = i * BRANCH_GAP;
-  });
-  laid.forEach((n) => {
-    if (n._branch != null && branchShift[n._branch]) {
-      n.position = { ...n.position, y: n.position.y + branchShift[n._branch] };
-    }
-  });
-
-  return { nodes: laid, edges };
-}
-
-// Node tuỳ biến cho khách (cấp 3): tên + SĐT + nút Sửa/Xoá.
-function CustomerNode({ data }) {
-  return (
-    <div
-      style={{
-        display: 'flex', alignItems: 'center', gap: 6, fontFamily: F,
-        padding: '7px 10px', borderRadius: 10, width: 320, boxSizing: 'border-box',
-        border: '1px solid #2d3344',
-        background: 'rgba(255,255,255,0.04)',
-        color: '#ffffff', fontSize: 13, fontWeight: 600, cursor: 'default',
-      }}
-    >
-      <Handle type="target" position={Position.Left} style={{ opacity: 0 }} />
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-        {data.color ? (
-          <span style={{ background: data.color, color: '#fff', padding: '2px 8px', borderRadius: 6, alignSelf: 'flex-start', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {data.name}
-          </span>
-        ) : (
-          <span style={{ color: '#ffffff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{data.name}</span>
-        )}
-        {data.sdt && <span style={{ fontSize: 11, color: '#fbbf24', fontWeight: 600 }}>{data.sdt}</span>}
-        {(data.ngayVao || data.slotXe || data.taiChinh) && (
-          <span style={{ fontSize: 11, color: '#7dd3fc', fontWeight: 500, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            {data.ngayVao && <span>Ngày vào: {data.ngayVao}</span>}
-            {data.slotXe && <span>Slot xe: {data.slotXe}</span>}
-            {data.taiChinh && <span>Tài chính: {data.taiChinh}</span>}
-          </span>
-        )}
-        {data.hasDetails && (
-          <span style={{ fontSize: 10, color: '#94a3b8', fontWeight: 500 }}>
-            {data.detailsOpen ? '▾ Ẩn thông tin' : '▸ Xem thêm'}
-          </span>
-        )}
-      </div>
-      {data.canReorder && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <button
-            className="nodrag"
-            onClick={(e) => { e.stopPropagation(); if (!data.isLast) data.onMove(1); }}
-            disabled={data.isLast}
-            style={{ ...s.actionBtn, ...s.moveBtn, opacity: data.isLast ? 0.3 : 1, cursor: data.isLast ? 'default' : 'pointer' }}
-            title="Đẩy lên trên"
-          >&#9650;</button>
-          <button
-            className="nodrag"
-            onClick={(e) => { e.stopPropagation(); if (!data.isFirst) data.onMove(-1); }}
-            disabled={data.isFirst}
-            style={{ ...s.actionBtn, ...s.moveBtn, opacity: data.isFirst ? 0.3 : 1, cursor: data.isFirst ? 'default' : 'pointer' }}
-            title="Đẩy xuống dưới"
-          >&#9660;</button>
-        </div>
-      )}
-      <button
-        className="nodrag"
-        onClick={(e) => { e.stopPropagation(); data.onEdit(); }}
-        style={s.actionBtn}
-        title="Sửa"
-      >&#9998;</button>
-      <button
-        className="nodrag"
-        onClick={(e) => { e.stopPropagation(); data.onDelete(); }}
-        style={{ ...s.actionBtn, ...s.deleteBtn }}
-        title="Xoá"
-      >&#128465;</button>
-      <Handle type="source" position={Position.Right} style={{ opacity: 0 }} />
-    </div>
-  );
-}
-
-// Node phụ: gộp toàn bộ thông tin còn lại của khách (ẩn/hiện theo node khách).
-function CustomerDetailNode({ data }) {
-  return (
-    <div
-      style={{
-        fontFamily: F, padding: '8px 11px', borderRadius: 10, width: 300, boxSizing: 'border-box',
-        border: '1px dashed #3a3f52', background: 'rgba(125,211,252,0.05)',
-        color: '#cbd5e1', fontSize: 11, fontWeight: 500, cursor: 'default',
-      }}
-    >
-      <Handle type="target" position={Position.Left} style={{ opacity: 0 }} />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-        {data.fields.map((f) => (
-          <span key={f.label} style={{ display: 'flex', gap: 6 }}>
-            <span style={{ color: '#94a3b8', minWidth: 78 }}>{f.label}:</span>
-            <span style={{ color: '#e2e8f0', flex: 1, wordBreak: 'break-word' }}>{f.value}</span>
-          </span>
-        ))}
-      </div>
-      <Handle type="source" position={Position.Right} style={{ opacity: 0 }} />
-    </div>
-  );
-}
-
-const MM_NODE_TYPES = { customer: CustomerNode, customerDetail: CustomerDetailNode };
-
-// Các trường đẩy ra nhánh phụ (label hiển thị → key trong dữ liệu) — tab Khách thuê.
-const DETAIL_FIELDS = [
-  ['Trạng thái', 'Trang_Thai'],
-  ['Thời hạn', 'Thoi_Han_Thue'],
-  ['Diện tích', 'Dien_Tich'],
-  ['Căn tư vấn', 'Can_Tu_Van'],
-  ['Ghi chú', 'Ghi_Chu'],
-  ['Ngày PS', 'Ngay_PS'],
-];
-
-// Nhánh phụ cho tab Khách bán (cột khác Khách thuê: có Tầng/Ban công/Cửa, không có Thời hạn/Ngày vào).
-const DETAIL_FIELDS_BAN = [
-  ['Trạng thái', 'Trang_Thai'],
-  ['Diện tích', 'Dien_Tich'],
-  ['Tầng', 'Tang'],
-  ['Ban công', 'Ban_Cong'],
-  ['Cửa', 'Cua'],
-  ['Căn tư vấn', 'Can_Tu_Van'],
-  ['Cọc', 'Coc'],
-  ['Thu về', 'Thu_Ve'],
-  ['Ghi chú', 'Ghi_Chu'],
-  ['Ngày PS', 'Ngay_PS'],
-];
-
-function MindMapFlowInner({ tree, collapsed, onToggleNode, onEdit, onDelete, canDrag, onReorderCustomer, detailFields }) {
-  const hasData = tree.some((b) => b.total > 0);
-
-  const { nodes: layoutNodes, edges } = useMemo(() => {
-    const ns = [];
-    const es = [];
-
-    tree.forEach((branch) => {
-      if (branch.total === 0) return;
-      const isKetHop = branch.kieu === 'KẾT HỢP';
-      const l1Color = isKetHop ? '#E67E22' : C.primary;
-      const l1Id = `L1::${branch.kieu}`;
-      const l1Open = !collapsed.has(l1Id);
-
-      ns.push({
-        id: l1Id,
-        _branch: branch.kieu,
-        draggable: false,
-        data: { label: `${l1Open ? '▾ ' : '▸ '}${branch.kieu} (${branch.total})` },
-        style: {
-          fontFamily: F, fontWeight: 800, fontSize: 14, color: l1Color,
-          border: `1.5px solid ${l1Color}88`, background: `${l1Color}26`,
-          borderRadius: 10, padding: '8px 12px', width: MM_NODE_W, cursor: 'pointer',
-        },
-      });
-
-      if (!l1Open) return;
-
-      branch.pnGroups.forEach((g) => {
-        const l2Id = `L2::${branch.kieu}::${g.pn}`;
-        const l2Open = !collapsed.has(l2Id);
-
-        ns.push({
-          id: l2Id,
-          _branch: branch.kieu,
-          draggable: false,
-          data: { label: `${l2Open ? '▾ ' : '▸ '}PN: ${g.pn} (${g.count})` },
-          style: {
-            fontFamily: F, fontWeight: 700, fontSize: 13, color: '#cbd5e1',
-            border: '1.5px solid #3a3f52', background: 'rgba(255,255,255,0.05)',
-            borderRadius: 9, padding: '7px 11px', width: MM_NODE_W - 20, cursor: 'pointer',
-          },
-        });
-        es.push({ id: `e::${l1Id}::${l2Id}`, source: l1Id, target: l2Id, type: 'bezier', style: { stroke: `${l1Color}99` } });
-
-        if (!l2Open) return;
-
-        g.ntGroups.forEach((ntg) => {
-          const l3Id = `L3::${branch.kieu}::${g.pn}::${ntg.nt}`;
-          const l3Open = !collapsed.has(l3Id);
-
-          ns.push({
-            id: l3Id,
-            _branch: branch.kieu,
-            draggable: false,
-            data: { label: `${l3Open ? '▾ ' : '▸ '}${ntg.nt} (${ntg.count})` },
-            style: {
-              fontFamily: F, fontWeight: 700, fontSize: 12.5, color: '#cbd5e1',
-              border: '1.5px solid #3a3f52', background: 'rgba(255,255,255,0.04)',
-              borderRadius: 9, padding: '6px 10px', width: MM_NODE_W - 40, cursor: 'pointer',
-            },
-          });
-          es.push({ id: `e::${l2Id}::${l3Id}`, source: l2Id, target: l3Id, type: 'bezier', style: { stroke: '#3a3f5288' } });
-
-          if (!l3Open) return;
-
-          const groupRows = ntg.khach.map((k) => k._rowIndex);
-          ntg.khach.forEach((item, idx) => {
-            const cId = `C::${item._rowIndex}`;
-            const detailFieldRows = (detailFields || DETAIL_FIELDS)
-              .map(([label, key]) => ({ label, value: String(item[key] ?? '').trim() }))
-              .filter((f) => f.value);
-            const hasDetails = detailFieldRows.length > 0;
-            const dId = `D::${item._rowIndex}`;
-            const detailsOpen = hasDetails && !collapsed.has(dId);
-
-            ns.push({
-              id: cId,
-              _branch: branch.kieu,
-              _group: l3Id,
-              type: 'customer',
-              width: 320,
-              height: 100,
-              data: {
-                name: item.Ten_Zalo || '(chưa có tên)',
-                sdt: item.SDT || '',
-                ngayVao: item.Ngay_Vao || '',
-                slotXe: item.Slot_Xe || '',
-                taiChinh: item.Tai_Chinh || '',
-                color: item.Mau_KH || '',
-                hasDetails,
-                detailsOpen,
-                canReorder: groupRows.length > 1,
-                isFirst: idx === 0,
-                isLast: idx === groupRows.length - 1,
-                onMove: (dir) => onReorderCustomer && onReorderCustomer(groupRows, idx, dir),
-                onEdit: () => onEdit(item),
-                onDelete: () => onDelete(item),
-              },
-              style: { width: 'auto' },
-            });
-            es.push({ id: `e::${l3Id}::${cId}`, source: l3Id, target: cId, type: 'bezier', style: { stroke: '#3a3f5299' } });
-
-            if (detailsOpen) {
-              ns.push({
-                id: dId,
-                _branch: branch.kieu,
-                type: 'customerDetail',
-                draggable: false,
-                width: 300,
-                height: Math.max(60, detailFieldRows.length * 18 + 20),
-                data: { fields: detailFieldRows },
-                style: { width: 'auto' },
-              });
-              es.push({ id: `e::${cId}::${dId}`, source: cId, target: dId, type: 'bezier', style: { stroke: '#7dd3fc66' } });
-            }
-          });
-        });
-      });
-    });
-
-    return getLayoutedElements(ns, es);
-  }, [tree, collapsed, onEdit, onDelete, canDrag, onReorderCustomer, detailFields]);
-
-  // React Flow cần state node có thể thay đổi để kéo-thả di chuyển được.
-  const [nodes, setNodes] = useState(layoutNodes);
-  useEffect(() => { setNodes(layoutNodes); }, [layoutNodes]);
-  const onNodesChange = useCallback(
-    (changes) => setNodes((nds) => applyNodeChanges(changes, nds)),
-    []
-  );
-
-  const onNodeClick = useCallback((_evt, node) => {
-    if (node.id.startsWith('L1::') || node.id.startsWith('L2::') || node.id.startsWith('L3::')) {
-      onToggleNode(node.id);
-    } else if (node.id.startsWith('C::') && node.data?.hasDetails) {
-      onToggleNode(`D::${node.id.slice(3)}`);
-    }
-  }, [onToggleNode]);
-
-
-  if (!hasData) {
-    return <div style={s.emptyTd}>Không có khách hàng nào để hiển thị</div>;
-  }
-
-  return (
-    <div style={{ height: '72vh', borderRadius: 12, overflow: 'hidden', border: '1px solid #2d3344', marginBottom: 16 }}>
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={MM_NODE_TYPES}
-        onNodesChange={onNodesChange}
-        onNodeClick={onNodeClick}
-        fitView
-        fitViewOptions={{ padding: 0.15 }}
-        minZoom={0.2}
-        maxZoom={2}
-        nodesDraggable={false}
-        proOptions={{ hideAttribution: true }}
-      >
-        <Background color="#3a3f52" gap={20} />
-        <Controls showInteractive={false} />
-      </ReactFlow>
-    </div>
-  );
-}
-
-function MindMapFlow(props) {
-  return (
-    <ReactFlowProvider>
-      <MindMapFlowInner {...props} />
-    </ReactFlowProvider>
   );
 }
 
