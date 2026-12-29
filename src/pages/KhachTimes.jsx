@@ -916,10 +916,12 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
   }, [dragRowIndex, filtered, spreadToTab, persistOrder]);
 
   // ── Kéo thả bằng NGÓN TAY (điện thoại) ──
-  // Kéo thả HTML5 (draggable) không chạy trên màn hình cảm ứng. Giữ cả dòng khách ~0,6 giây
-  // (hoặc chạm thẳng ô ☰) để nhấc lên, rê tới chỗ mới, nhả tay -> dùng lại handleDrop.
+  // Kéo thả HTML5 (draggable) không chạy trên màn hình cảm ứng. Giống Task: giữ dòng khách
+  // (kể cả ô ☰) ít nhất 2 giây -> dòng mờ đi -> rê tới chỗ mới, nhả tay -> dùng lại handleDrop.
+  // Chạm nhanh vẫn để chọn trạng thái / bấm nút trong dòng như thường.
   const giuKhach = useGiuDeKeo({
     thuocTinh: 'data-kt-row',
+    giuMs: 2000,
     onBatDau: (id) => { setDragRowIndex(Number(id)); setDragOverIndex(Number(id)); },
     onQua: (id) => setDragOverIndex(Number(id)),
     onTha: (id) => handleDrop(Number(id)),
@@ -1475,12 +1477,11 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                       {...(canDrag ? giuKhach(item._rowIndex) : {})}
                     >
                       <td
-                        style={{ ...s.td, textAlign: 'center', padding: '8px 2px', cursor: canDrag ? 'grab' : 'not-allowed', color: canDrag ? '#8a9bb8' : '#3a3f52', userSelect: 'none', touchAction: canDrag ? 'none' : 'auto', fontSize: 18 }}
+                        style={{ ...s.td, textAlign: 'center', padding: '8px 2px', cursor: canDrag ? 'grab' : 'not-allowed', color: canDrag ? '#8a9bb8' : '#3a3f52', userSelect: 'none', fontSize: 18 }}
                         draggable={canDrag}
                         onDragStart={canDrag ? (e) => { setDragRowIndex(item._rowIndex); e.dataTransfer.effectAllowed = 'move'; } : undefined}
                         onDragEnd={() => { setDragRowIndex(null); setDragOverIndex(null); }}
-                        {...(canDrag ? giuKhach(item._rowIndex, true) : {})}
-                        title={canDrag ? 'Kéo để đổi thứ tự' : 'Xoá ô tìm kiếm để kéo sắp xếp'}
+                        title={canDrag ? 'Giữ 2 giây rồi rê để đổi thứ tự' : 'Xoá ô tìm kiếm để kéo sắp xếp'}
                       >
                         &#9776;
                       </td>
