@@ -394,9 +394,13 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
         .kt-task-panel:not(.kt-xem-ngang) .kt-task-row > :nth-child(5) span, .kt-task-panel:not(.kt-xem-ngang) .kt-task-row > :nth-child(6) span { text-align: left !important; }
       }
       .kt-xem-ngang .kt-task-row { outline: calc(1px / var(--kt-z, 1)) solid #3a4258; }
+      /* Vạch ướm giống Task: dòng khách đang kéo sẽ chen vào TRÊN dòng có vạch này. */
+      .kt-row.kt-cho-tha > td { box-shadow: inset 0 3px 0 0 ${C.primary}; }
       /* Màn hình cảm ứng: giữ dòng là để nhấc lên kéo, không bôi đen chữ / bật menu sao chép. */
       @media (hover: none) {
         .kt-row, .kt-task-row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+        /* Nút sửa / xoá cuối dòng khách: vùng bấm đủ lớn cho ngón tay. */
+        .kt-row > td:last-child button { min-width: 36px; min-height: 36px; font-size: 18px !important; }
         .kt-row input, .kt-row textarea, .kt-task-row input, .kt-task-row textarea { -webkit-user-select: text; user-select: text; }
       }
     `;
@@ -567,12 +571,12 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
   }, [taskDragIdx, taskSorted, taskAction]);
 
   // Task tách bạch 2 thao tác:
-  //  - ĐỔI VỊ TRÍ: ấn giữ dòng ít nhất 2 giây -> dòng mờ đi (đã nhấc) -> rê tới chỗ mới, nhả tay.
+  //  - ĐỔI VỊ TRÍ: ấn giữ dòng ít nhất 1 giây -> dòng mờ đi (đã nhấc) -> rê tới chỗ mới, nhả tay.
   //  - SỬA: chạm 2 lần liên tiếp vào chữ của ô -> ô thành ô nhập.
   // Chạm nhanh không bao giờ nhấc dòng, giữ lâu không bao giờ mở ô sửa.
   const giuTask = useGiuDeKeo({
     thuocTinh: 'data-task-idx',
-    giuMs: 2000,
+    giuMs: 1000,
     onBatDau: (id) => { setTaskDragIdx(Number(id)); setTaskOverIdx(Number(id)); },
     onQua: (id) => setTaskOverIdx(Number(id)),
     onTha: (id) => dropTask(Number(id)),
@@ -917,11 +921,11 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
 
   // ── Kéo thả bằng NGÓN TAY (điện thoại) ──
   // Kéo thả HTML5 (draggable) không chạy trên màn hình cảm ứng. Giống Task: giữ dòng khách
-  // (kể cả ô ☰) ít nhất 2 giây -> dòng mờ đi -> rê tới chỗ mới, nhả tay -> dùng lại handleDrop.
+  // (kể cả ô ☰) ít nhất 1 giây -> dòng mờ đi -> rê tới chỗ mới, nhả tay -> dùng lại handleDrop.
   // Chạm nhanh vẫn để chọn trạng thái / bấm nút trong dòng như thường.
   const giuKhach = useGiuDeKeo({
     thuocTinh: 'data-kt-row',
-    giuMs: 2000,
+    giuMs: 1000,
     onBatDau: (id) => { setDragRowIndex(Number(id)); setDragOverIndex(Number(id)); },
     onQua: (id) => setDragOverIndex(Number(id)),
     onTha: (id) => handleDrop(Number(id)),
@@ -941,6 +945,21 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
       Khu_Vuc: activeSubTab === 'homestay' ? (activeKhu || KHU_MAC_DINH) : '',
     });
     setModalOpen(true);
+  };
+
+  // Chạm 2 lần (≤ 400ms) vào cùng một dòng khách = mở bảng sửa của khách đó. Bỏ qua cú
+  // chạm vào ô chọn trạng thái / nút / ô nhập trong dòng — những thứ đó giữ việc riêng.
+  const lanChamKhachRef = useRef({ khoa: null, luc: 0 });
+  const chamDeSuaKhach = (item) => (e) => {
+    if (e.target.closest?.('select, button, input, textarea, a')) return;
+    const truoc = lanChamKhachRef.current;
+    const nay = Date.now();
+    if (truoc.khoa === item._rowIndex && nay - truoc.luc < 400) {
+      lanChamKhachRef.current = { khoa: null, luc: 0 };
+      openEdit(item);
+    } else {
+      lanChamKhachRef.current = { khoa: item._rowIndex, luc: nay };
+    }
   };
 
   const openEdit = (item) => {
@@ -1319,7 +1338,7 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                   key={task.Id}
                   className="kt-task-row"
                   // Tắt kéo khi đang sửa: hàng draggable nuốt thao tác bôi đen chữ trong ô.
-                  // Máy cảm ứng: không draggable (iOS tự kéo kiểu riêng, phá cú giữ 2 giây).
+                  // Máy cảm ứng: không draggable (iOS tự kéo kiểu riêng, phá cú giữ 1 giây).
                   draggable={!editing && !CAM_UNG}
                   onDragStart={() => setTaskDragIdx(i)}
                   onDragEnd={() => { setTaskDragIdx(null); setTaskOverIdx(null); }}
@@ -1339,7 +1358,7 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                       ? `2px solid ${C.primary}` : '2px solid transparent',
                   }}
                 >
-                  <span style={{ cursor: 'grab', color: '#8a9bb8', fontSize: 15, userSelect: 'none', textAlign: 'center' }} title="Giữ 2 giây rồi rê để đổi vị trí">&#9776;</span>
+                  <span style={{ cursor: 'grab', color: '#8a9bb8', fontSize: 15, userSelect: 'none', textAlign: 'center' }} title="Giữ 1 giây rồi rê để đổi vị trí">&#9776;</span>
                   <span style={s.taskNum}>{i + 1}</span>
                   <input
                     type="checkbox"
@@ -1465,13 +1484,15 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                       </tr>
                     )}
                     <tr
-                      className="kt-row"
+                      // kt-cho-tha: vạch ướm chỗ sẽ thả (vẽ ở từng ô trong CSS — Safari
+                      // không vẽ box-shadow/border-top đặt thẳng lên <tr>).
+                      className={'kt-row' + (dragRowIndex != null && dragOverIndex === item._rowIndex && dragRowIndex !== item._rowIndex ? ' kt-cho-tha' : '')}
                       data-kt-row={item._rowIndex}
+                      title="Chạm 2 lần để sửa"
+                      onClick={chamDeSuaKhach(item)}
                       style={{
                         ...s.tr,
                         ...(dragRowIndex === item._rowIndex ? { opacity: 0.55, outline: `2px solid ${C.primary}`, outlineOffset: -2 } : {}),
-                        ...(dragOverIndex === item._rowIndex && dragRowIndex !== item._rowIndex
-                          ? { boxShadow: `inset 0 2px 0 0 ${C.primary}` } : {}),
                       }}
                       onDragOver={canDrag ? (e) => { e.preventDefault(); if (dragOverIndex !== item._rowIndex) setDragOverIndex(item._rowIndex); } : undefined}
                       onDrop={canDrag ? (e) => { e.preventDefault(); handleDrop(item._rowIndex); } : undefined}
@@ -1482,7 +1503,7 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                         draggable={canDrag && !CAM_UNG}
                         onDragStart={canDrag ? (e) => { setDragRowIndex(item._rowIndex); e.dataTransfer.effectAllowed = 'move'; } : undefined}
                         onDragEnd={() => { setDragRowIndex(null); setDragOverIndex(null); }}
-                        title={canDrag ? 'Giữ 2 giây rồi rê để đổi thứ tự' : 'Xoá ô tìm kiếm để kéo sắp xếp'}
+                        title={canDrag ? 'Giữ 1 giây rồi rê để đổi thứ tự' : 'Xoá ô tìm kiếm để kéo sắp xếp'}
                       >
                         &#9776;
                       </td>

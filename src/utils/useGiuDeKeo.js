@@ -7,11 +7,11 @@ import { useRef, useEffect, useCallback } from 'react';
 // Dòng nào cũng phải mang thuộc tính `thuocTinh` (vd data-kt-row="12") để biết ngón tay
 // đang nằm trên dòng nào; id trả về callback là chuỗi lấy từ thuộc tính đó.
 export const GIU_MS = 600;
-// Giữ 2 giây ngón tay khó đứng yên tuyệt đối, cho xê dịch rộng hơn chút trước khi coi là cuộn.
+// Giữ 1 giây ngón tay khó đứng yên tuyệt đối, cho xê dịch rộng hơn chút trước khi coi là cuộn.
 const NGUONG_DI = 16;
 
 // Máy cảm ứng (điện thoại / iPad). Trên máy này KHÔNG được để `draggable` trên dòng: iOS
-// Safari tự bắt đầu kéo-thả kiểu của nó sau ~0,5 giây giữ, cướp mất cú giữ 2 giây của app
+// Safari tự bắt đầu kéo-thả kiểu của nó sau ~0,5 giây giữ, cướp mất cú giữ của app
 // (sinh touchcancel) -> dòng không bao giờ nhấc được. Kéo-thả HTML5 chỉ để cho chuột.
 export const CAM_UNG = typeof window !== 'undefined'
   && !!window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
@@ -29,7 +29,7 @@ function tuCuon(x, y) {
   else if (y > window.innerHeight - 90) window.scrollBy(0, 12);
 }
 
-// giuMs: thời gian phải giữ (mặc định GIU_MS). Task / Khách dùng 2 giây cho khỏi lẫn với chạm.
+// giuMs: thời gian phải giữ (mặc định GIU_MS). Task / Khách dùng 1 giây cho khỏi lẫn với chạm.
 export function useGiuDeKeo({ thuocTinh, onBatDau, onQua, onTha, onHuy, giuMs = GIU_MS }) {
   const st = useRef({ hen: null, vong: null, keo: false, x: 0, y: 0, cx: 0, cy: 0, dich: null });
   const cb = useRef(null);
