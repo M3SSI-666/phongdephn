@@ -29,9 +29,12 @@ const CSS = `
     border-bottom: calc(1px / var(--kt-z, 1)) solid #4a5168 !important;
   }
   .kt-thanh-ngang {
-    position: sticky; left: 0; top: 0; z-index: 5; margin-bottom: 8px;
-    display: flex; gap: 6px; align-items: center; width: max-content;
+    /* Nền đặc, phủ hết bề ngang: cuộn bảng thì ô lọc / tìm kiếm chui xuống dưới, không lộ
+       ra chồng chữ lên nút Thoát − +. top -8px để che cả khoảng đệm của khung. */
+    position: sticky; left: 0; top: -8px; z-index: 5; margin-top: -8px; padding: 8px 0;
+    display: flex; gap: 6px; align-items: center; width: calc(100vh - 16px); background: #0f1117;
   }
+  @supports (height: 100dvh) { .kt-thanh-ngang { width: calc(100dvh - 16px); } }
   .kt-thanh-ngang button {
     padding: 8px 14px; border-radius: 10px; border: 1.5px solid #3a3f52; background: #22263a;
     color: #e2e8f0; font-weight: 700; font-size: 13px; font-family: ${F}; cursor: pointer; min-width: 40px;

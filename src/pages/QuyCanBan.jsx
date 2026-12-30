@@ -313,6 +313,7 @@ function QuyCanBanInner({
     try { localStorage.setItem(KHOA_THE, JSON.stringify(next)); } catch { /* chế độ ẩn danh */ }
   }, [KHOA_THE]);
   const [keoThe, setKeoThe] = useState(null);   // chỉ số thẻ đang cầm
+  const [thaoTacFor, setThaoTacFor] = useState(null); // điện thoại, không quyền sửa: hộp nút thao tác
   const [tagMenuFor, setTagMenuFor] = useState(null);
   const dt = useLaDienThoai();   // điện thoại -> thanh công cụ gọn, vuốt ngang
   // Chạm 2 lần vào một dòng căn = mở bảng sửa (như bảng Khách), khỏi phải nhắm nút ✎ nhỏ.
@@ -479,7 +480,9 @@ function QuyCanBanInner({
   // Lọc theo TÊN cột chứ không theo số thứ tự: bản trước ghi cứng `i !== 7`, thêm cột View
   // vào trước đó là lệch hết — tab "Tất cả" mất cột Giá, giá trị nằm dưới nhãn Giá Nét.
   const anCot = viewingCon ? [] : ['Giá Nét', 'Layout'];
-  const giuCot = i => !anCot.includes(TABLE_HEADERS[i]);
+  // Điện thoại: bỏ cột nút thao tác cuối bảng (cột tiêu đề rỗng ở cuối) — các nút đó nằm
+  // trong hộp mở ra khi chạm 2 lần vào căn.
+  const giuCot = i => !anCot.includes(TABLE_HEADERS[i]) && !(dt && i === TABLE_HEADERS.length - 1);
   const headersGoc   = TABLE_HEADERS.filter((_, i) => giuCot(i));
   const colWidthsGoc = COL_WIDTHS.filter((_, i) => giuCot(i));
   // Bật chọn căn -> chèn thêm một cột tích ở đầu bảng. Dựng từ headersGoc chứ không sửa
@@ -878,6 +881,20 @@ function QuyCanBanInner({
       Mau_Ma_Can:item.Mau_Ma_Can|| '',
     });
     setModalMode('edit');
+  }
+
+  // Hàng nút thao tác của một căn (Sales / Zalo / bảng con / Xoá). Điện thoại không còn cột
+  // nút cuối bảng nên hàng này nằm trong hộp sửa (và hộp thao tác khi không có quyền sửa).
+  // Mở Zalo / bảng con / xoá thì đóng hộp đang mở trước, để hộp mới không bị che.
+  function thanhThaoTac(item, dong) {
+    const coCon = viewingCon ? parseBangCon(item.Bang_Con).length : conKeySet.has(conKey(item.Ma_Can));
+    return (
+      <div style={st.thaoTacRow}>
+      <button onClick={() => { dong(); setZaloFor(item); }} style={{...st.thaoTacBtn, color:'#3b82f6'}} className="ct-btn">Zalo</button>
+      <button onClick={() => { dong(); setTagMenuFor({ ...item, _fromCon: viewingCon }); }} style={{...st.thaoTacBtn, color: coCon ? '#38b274' : '#e2e8f0'}} className="ct-btn">&#127991; {viewingCon ? 'Bảng con' : 'Gán bảng con'}</button>
+      {canEdit && <button onClick={() => { dong(); setDeleteTarget({ ...item, _fromCon: viewingCon }); }} style={{...st.thaoTacBtn, color:C.error}} className="ct-btn">&#128465; Xoá</button>}
+      </div>
+    );
   }
 
   function closeModal() { setModalMode('closed'); setEditItem(null); }
@@ -1425,7 +1442,7 @@ function QuyCanBanInner({
                     const isPaused = !!cellOnlyBg;
                     return (
                     <tr key={item._rowIndex} id={`cb-row-${item.Ma_Can}`} className="cb-row" style={st.tr}
-                      onClick={canEdit ? chamHaiLan(item._rowIndex, () => openEdit(item)) : undefined}
+                      onClick={(canEdit || dt) ? chamHaiLan(item._rowIndex, () => (canEdit ? openEdit(item) : setThaoTacFor(item))) : undefined}
                       title={canEdit ? 'Chạm 2 lần để sửa' : undefined}>
                       {chonMode && (
                         <td style={{...st.td, textAlign:'center', background: rowBg}}>
@@ -1498,12 +1515,14 @@ function QuyCanBanInner({
                       </>)}
                       <td style={{...st.td, textAlign:'center', fontSize:12, background: rowBg}}>{item.Nguon}</td>
                       <td style={{...st.td, textAlign:'left', fontSize:12, color:'#94a3b8', background: rowBg}}>{item.Ghi_Chu}</td>
+                      {!dt && (
                       <td style={{...st.td, textAlign:'center', whiteSpace:'nowrap', borderRight:'none', background: rowBg}}>
                         <button onClick={() => setZaloFor(item)} style={{...st.actionBtn, color:'#0068ff', fontWeight:900, fontSize:11}} title="Gửi ảnh sang Zalo (bảng chia sẻ điện thoại)">Zalo</button>
                         <button onClick={() => setTagMenuFor({ ...item, _fromCon: viewingCon })} style={{...st.actionBtn, color: (viewingCon ? parseBangCon(item.Bang_Con).length : conKeySet.has(conKey(item.Ma_Can))) ? '#38b274' : undefined}} title={viewingCon ? 'Sửa bảng con' : 'Chuyển vào bảng con'}>&#127991;</button>
                         {canEdit && <button onClick={() => openEdit(item)} style={st.actionBtn} title="Sửa">&#9998;</button>}
                         {canEdit && <button onClick={() => setDeleteTarget({ ...item, _fromCon: viewingCon })} style={{...st.actionBtn, color:C.error}} title="Xoá">&#128465;</button>}
                       </td>
+                      )}
                     </tr>
                     );
                   })}
@@ -1512,6 +1531,18 @@ function QuyCanBanInner({
             </tbody>
           </table>
         </KhungNgang>
+      )}
+
+      {thaoTacFor && (
+        <div style={st.overlay} onClick={e => e.target === e.currentTarget && setThaoTacFor(null)}>
+          <div style={{...st.modal, width:380}}>
+            <div style={st.modalHeader}>
+              <div style={st.modalTitle}>Căn {thaoTacFor.Ma_Can}</div>
+              <button onClick={() => setThaoTacFor(null)} style={st.modalClose}>&times;</button>
+            </div>
+            <div style={st.modalBody}>{thanhThaoTac(thaoTacFor, () => setThaoTacFor(null))}</div>
+          </div>
+        </div>
       )}
 
       {/* ── MODAL ── */}
@@ -1526,6 +1557,7 @@ function QuyCanBanInner({
             </div>
 
             <div style={st.modalBody}>
+              {modalMode === 'edit' && editItem && thanhThaoTac(editItem, closeModal)}
               {/* AI Parse box */}
               {modalMode === 'add' && (
                 <div style={{
@@ -2149,6 +2181,8 @@ const st = {
   // hơn hẳn nên phải dùng chữ đậm — đổi độ mờ thì phải xem lại màu chữ.)
   toaLabel:    { fontWeight:700, fontSize:13, color:'#fff', letterSpacing:3, textTransform:'uppercase' },
   actionBtn:   { background:'none', border:'none', cursor:'pointer', fontSize:16, padding:'4px 6px', borderRadius:6, color:C.textMuted },
+  thaoTacRow:  { display:'flex', flexWrap:'wrap', gap:8, marginBottom:14 },
+  thaoTacBtn:  { flex:'1 1 0', minWidth:84, minHeight:42, padding:'8px 10px', borderRadius:10, border:'1.5px solid #3a3f52', background:'#22263a', color:'#e2e8f0', fontSize:13.5, fontWeight:800, cursor:'pointer', whiteSpace:'nowrap' },
   overlay:     { position:'fixed', inset:0, background:'rgba(0,0,0,0.45)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:1000, padding:16 },
   tagChip:       { background:'#22263a', color:'#cbd5e1', border:'1.5px solid #3a3f52', borderRadius:16, padding:'5px 12px', fontSize:12, fontWeight:600, cursor:'pointer', fontFamily:F, whiteSpace:'nowrap' },
   tagChipActive: { background:'linear-gradient(135deg,#38b274,#2a8a5a)', color:'#fff', border:'1.5px solid #38b274', borderRadius:16, padding:'5px 12px', fontSize:12, fontWeight:700, cursor:'pointer', fontFamily:F, whiteSpace:'nowrap' },

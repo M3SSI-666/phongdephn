@@ -6,6 +6,7 @@ import { fetchQuyShophouse, postQuyShophouse, parseSearchQuery } from '../utils/
 import { useLamMoiDinhKy } from '../utils/useLamMoiDinhKy';
 import { giuNeuKhongDoi } from '../utils/lamMoi';
 import { useChamHaiLan } from '../utils/useChamHaiLan';
+import { useLaDienThoai } from '../utils/useLaDienThoai';
 
 const F = "'Quicksand', 'Nunito', 'Segoe UI', sans-serif";
 
@@ -77,6 +78,9 @@ function QuyShophouseInner({ overrideUserId, overrideRole, isViewAs = false } = 
   const toastTimer = useRef(null);
   // Chạm 2 lần vào một dòng căn = mở bảng sửa, khỏi phải nhắm nút ✎ nhỏ.
   const chamHaiLan = useChamHaiLan();
+  // Điện thoại: bỏ cột nút cuối bảng (sửa / xoá) — sửa bằng chạm 2 lần, Xoá nằm trong hộp sửa.
+  const dt = useLaDienThoai();
+  const cotHien = dt ? TABLE_HEADERS.slice(0, -1) : TABLE_HEADERS;
 
   useEffect(() => {
     const style = document.createElement('style');
@@ -373,12 +377,12 @@ function QuyShophouseInner({ overrideUserId, overrideRole, isViewAs = false } = 
           <table style={st.table}>
             <thead>
               <tr>
-                {TABLE_HEADERS.map((h, i) => <th key={h || `act_${i}`} style={st.th}>{h}</th>)}
+                {cotHien.map((h, i) => <th key={h || `act_${i}`} style={st.th}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 ? (
-                <tr><td colSpan={TABLE_HEADERS.length} style={st.emptyTd}>
+                <tr><td colSpan={cotHien.length} style={st.emptyTd}>
                   {items.length === 0 ? 'Chưa có dữ liệu. Bấm "+ Thêm Shophouse" để bắt đầu.' : 'Không tìm thấy kết quả'}
                 </td></tr>
               ) : filtered.map((item) => (
@@ -401,10 +405,12 @@ function QuyShophouseInner({ overrideUserId, overrideRole, isViewAs = false } = 
                   <td style={{ ...st.td, whiteSpace: 'nowrap' }}>{item.SDT_Chu}</td>
                   <td style={{ ...st.td, fontSize: 12 }}>{item.Pass}</td>
                   <td style={{ ...st.td, maxWidth: 180, fontSize: 12, color: C.textMuted, whiteSpace: 'pre-line' }}>{item.Ghi_Chu}</td>
+                  {!dt && (
                   <td style={{ ...st.td, whiteSpace: 'nowrap', borderRight: 'none' }}>
                     <button onClick={() => openEdit(item)} style={st.actionBtn} title="Sửa">&#9998;</button>
                     <button onClick={() => setDeleteTarget(item)} style={{ ...st.actionBtn, color: C.error }} title="Xoá">&#128465;</button>
                   </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -421,6 +427,12 @@ function QuyShophouseInner({ overrideUserId, overrideRole, isViewAs = false } = 
               <button onClick={closeModal} style={st.modalClose}>&times;</button>
             </div>
             <div style={st.modalBody}>
+              {editItem && (
+                <button onClick={() => { const it = editItem; closeModal(); setDeleteTarget(it); }}
+                  style={{ width: '100%', minHeight: 42, marginBottom: 14, borderRadius: 10, border: '1.5px solid #3a3f52', background: '#22263a', color: C.error, fontSize: 13.5, fontWeight: 800, cursor: 'pointer' }}>
+                  &#128465; Xoá căn này
+                </button>
+              )}
               <div style={{ display: 'flex', gap: 12 }}>
                 <div style={{ flex: 1 }}>
                   <FormField label="Ngày phát sinh" value={form.Ngay_PS} onChange={(v) => updateForm('Ngay_PS', v)} placeholder="VD: 11/03/2026" />

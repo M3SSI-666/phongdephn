@@ -25,7 +25,8 @@ export default function ZaloShareModal({ item, message, onClose, showToast }) {
 
   const [guiAnh, setGuiAnh] = useState(true);
   const [guiMatBang, setGuiMatBang] = useState(false);
-  const [chepTin, setChepTin] = useState(false);
+  // Mặc định gửi CẢ HAI: Bước 1 ảnh, Bước 2 thông tin chữ (2 lần chia sẻ riêng).
+  const [chepTin, setChepTin] = useState(true);
   const [tin, setTin] = useState(message || '');
 
   const [anhFiles, setAnhFiles] = useState(null);     // null = đang tải
@@ -34,8 +35,9 @@ export default function ZaloShareModal({ item, message, onClose, showToast }) {
   const [dangGui, setDangGui] = useState(false);
   const [buoc2, setBuoc2] = useState(false);   // đã gửi ảnh, chờ gửi riêng phần thông tin
   const huy = useRef(false);
+  const henTin = useRef(null);   // hẹn 3 giây tự gửi thông tin sau khi gửi ảnh (Android)
 
-  useEffect(() => () => { huy.current = true; }, []);
+  useEffect(() => { huy.current = false; return () => { huy.current = true; clearTimeout(henTin.current); }; }, []);
 
   // Tải sẵn ảnh căn thành tệp.
   useEffect(() => {
@@ -88,6 +90,9 @@ export default function ZaloShareModal({ item, message, onClose, showToast }) {
   const laDienThoai = typeof navigator !== 'undefined'
     && (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
       || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+  // iPhone/iPad: mỗi lần mở bảng chia sẻ phải là một lần chạm tay của người dùng, máy chặn
+  // mọi lần mở tự động -> không tự gửi sau 3 giây được, chỉ hiện nút Bước 2 thật to.
+  const laIOS = laDienThoai && !/Android/i.test(navigator.userAgent);
   const coChiaSe = laDienThoai && !!navigator.canShare
     && (tepGui.length ? navigator.canShare({ files: tepGui }) : true);
 
@@ -132,7 +137,14 @@ export default function ZaloShareModal({ item, message, onClose, showToast }) {
         onClose();
       } else if (coChiaSe) {
         await navigator.share({ files: tepGui });
-        if (kemTin) { setBuoc2(true); showToast('Đã gửi ảnh — bấm Bước 2 để gửi thông tin'); }
+        if (kemTin) {
+          setBuoc2(true);
+          if (laIOS) showToast('Đã gửi ảnh — bấm Bước 2 để gửi thông tin');
+          else {
+            showToast('Đã gửi ảnh — 3 giây nữa gửi thông tin');
+            henTin.current = setTimeout(() => guiTin(true), 3000);
+          }
+        }
         else { showToast('Đã gửi ảnh'); onClose(); }
       } else if (!tepGui.length) {
         showToast('Đã chép thông tin — dán vào Zalo');
@@ -152,15 +164,18 @@ export default function ZaloShareModal({ item, message, onClose, showToast }) {
   }
 
   // Bước 2: gửi riêng phần chữ — một lần chạm mới, mở lại bảng chia sẻ chỉ với text.
-  async function guiTin() {
-    if (dangGui) return;
+  // tuDong = gọi từ hẹn 3 giây: máy chặn thì không báo lỗi, chỉ nhắc bấm nút.
+  async function guiTin(tuDong = false) {
+    clearTimeout(henTin.current);
+    if (huy.current) return;
     setDangGui(true);
     try {
       await navigator.share({ text: tin });
       showToast('Đã gửi thông tin');
       onClose();
     } catch (e) {
-      if (e?.name !== 'AbortError') showToast(`Gửi thông tin thất bại: ${e.message}`, 'error');
+      if (tuDong && e?.name === 'NotAllowedError') showToast('Bấm "Bước 2" để gửi thông tin');
+      else if (e?.name !== 'AbortError') showToast(`Gửi thông tin thất bại: ${e.message}`, 'error');
     } finally {
       if (!huy.current) setDangGui(false);
     }
@@ -186,7 +201,7 @@ export default function ZaloShareModal({ item, message, onClose, showToast }) {
           anhFiles === null ? 'đang tải…' : (coVideo ? 'không gửi video' : ''))}
         {nhan(guiMatBang, setGuiMatBang, 'Mặt bằng khoanh đỏ',
           mbFile === undefined ? 'đang tải…' : mbFile === null ? 'căn này chưa có mặt bằng' : '')}
-        {nhan(chepTin, setChepTin, 'Gửi kèm thông tin', 'gửi ngay sau ảnh')}
+        {nhan(chepTin, setChepTin, 'Gửi thông tin chữ', 'Bước 2, sau ảnh')}
 
         <textarea value={tin} onChange={e => setTin(e.target.value)} rows={7} style={s.tin} />
         <button onClick={async () => { if (await chep(tin)) showToast('Đã chép thông tin'); }} style={s.phuBtn}>
@@ -196,7 +211,7 @@ export default function ZaloShareModal({ item, message, onClose, showToast }) {
         {loiTai && <div style={s.loi}>{loiTai}</div>}
 
         {buoc2 && (
-          <button onClick={guiTin} disabled={dangGui} style={{ ...s.guiBtn, background:'#22c55e', opacity: dangGui ? 0.55 : 1 }}>
+          <button onClick={() => guiTin()} disabled={dangGui} style={{ ...s.guiBtn, background:'#22c55e', padding:'18px 14px', fontSize:16.5, opacity: dangGui ? 0.55 : 1 }}>
             📤 Bước 2: Gửi thông tin
           </button>
         )}
@@ -207,7 +222,7 @@ export default function ZaloShareModal({ item, message, onClose, showToast }) {
         </button>}
         <div style={s.ghiChu}>
           Bấm gửi → chọn <b>Zalo</b> → chọn khách/nhóm.
-          {chepTin && ' Gửi ảnh xong, bấm "Bước 2: Gửi thông tin" và chọn lại đúng khách đó (thông tin cũng đã chép sẵn để dán).'}
+          {chepTin && tepGui.length > 0 && ' Gửi ảnh xong quay lại đây, bấm "Bước 2: Gửi thông tin" rồi chọn lại đúng khách đó. Thông tin cũng đã chép sẵn, dán thẳng vào ô chat cũng được.'}
           {!coChiaSe && ' Máy này không có bảng chia sẻ (thường là máy tính): ảnh sẽ được tải về để kéo thả vào Zalo.'}
         </div>
       </div>
