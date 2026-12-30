@@ -4,7 +4,7 @@ import { useUser } from '@clerk/clerk-react';
 import { C } from '../utils/theme';
 import { fetchKhachTimes, postKhachTimes, fetchKhachTimesKhu, postKhachTimesKhu, fetchTasks, postTask } from '../utils/api';
 import { sapXepTask, keoTask, thuTuTiepTheo } from '../utils/taskOrder';
-import { useGiuDeKeo } from '../utils/useGiuDeKeo';
+import { useGiuDeKeo, CAM_UNG } from '../utils/useGiuDeKeo';
 import KhungNgang, { NutXemNgang } from '../components/KhungNgang';
 import { useLaDienThoai } from '../utils/useLaDienThoai';
 // Dùng lại nguyên validator của thẻ bảng con bên Quỹ Căn (đã có unit test ở
@@ -1319,7 +1319,8 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                   key={task.Id}
                   className="kt-task-row"
                   // Tắt kéo khi đang sửa: hàng draggable nuốt thao tác bôi đen chữ trong ô.
-                  draggable={!editing}
+                  // Máy cảm ứng: không draggable (iOS tự kéo kiểu riêng, phá cú giữ 2 giây).
+                  draggable={!editing && !CAM_UNG}
                   onDragStart={() => setTaskDragIdx(i)}
                   onDragEnd={() => { setTaskDragIdx(null); setTaskOverIdx(null); }}
                   onDragOver={(e) => { e.preventDefault(); setTaskOverIdx(i); }}
@@ -1478,7 +1479,7 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                     >
                       <td
                         style={{ ...s.td, textAlign: 'center', padding: '8px 2px', cursor: canDrag ? 'grab' : 'not-allowed', color: canDrag ? '#8a9bb8' : '#3a3f52', userSelect: 'none', fontSize: 18 }}
-                        draggable={canDrag}
+                        draggable={canDrag && !CAM_UNG}
                         onDragStart={canDrag ? (e) => { setDragRowIndex(item._rowIndex); e.dataTransfer.effectAllowed = 'move'; } : undefined}
                         onDragEnd={() => { setDragRowIndex(null); setDragOverIndex(null); }}
                         title={canDrag ? 'Giữ 2 giây rồi rê để đổi thứ tự' : 'Xoá ô tìm kiếm để kéo sắp xếp'}
