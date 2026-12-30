@@ -5,6 +5,7 @@ import KhungNgang, { NutXemNgang } from '../components/KhungNgang';
 import { fetchQuyShophouse, postQuyShophouse, parseSearchQuery } from '../utils/api';
 import { useLamMoiDinhKy } from '../utils/useLamMoiDinhKy';
 import { giuNeuKhongDoi } from '../utils/lamMoi';
+import { useChamHaiLan } from '../utils/useChamHaiLan';
 
 const F = "'Quicksand', 'Nunito', 'Segoe UI', sans-serif";
 
@@ -74,6 +75,8 @@ function QuyShophouseInner({ overrideUserId, overrideRole, isViewAs = false } = 
   const [toast, setToast]           = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const toastTimer = useRef(null);
+  // Chạm 2 lần vào một dòng căn = mở bảng sửa, khỏi phải nhắm nút ✎ nhỏ.
+  const chamHaiLan = useChamHaiLan();
 
   useEffect(() => {
     const style = document.createElement('style');
@@ -379,7 +382,8 @@ function QuyShophouseInner({ overrideUserId, overrideRole, isViewAs = false } = 
                   {items.length === 0 ? 'Chưa có dữ liệu. Bấm "+ Thêm Shophouse" để bắt đầu.' : 'Không tìm thấy kết quả'}
                 </td></tr>
               ) : filtered.map((item) => (
-                <tr key={item._rowIndex} id={`sh-row-${item.Ma_Can}`} className="sh-row" style={st.tr}>
+                <tr key={item._rowIndex} id={`sh-row-${item.Ma_Can}`} className="sh-row" style={st.tr}
+                  onClick={chamHaiLan(item._rowIndex, () => openEdit(item))} title="Chạm 2 lần để sửa">
                   <td style={{ ...st.td, textAlign: 'center', color: C.textDim, fontSize: 12 }}>{item.STT}</td>
                   <td style={{ ...st.td, whiteSpace: 'nowrap', fontSize: 12 }}>{item.Ngay_PS}</td>
                   <td style={{ ...st.td, whiteSpace: 'nowrap', fontSize: 12 }}>{item.Ngay_Cap_Nhat}</td>

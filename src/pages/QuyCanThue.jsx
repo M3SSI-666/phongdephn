@@ -10,6 +10,7 @@ import { giaBaoKhach, DON_VI_THUE } from '../utils/giaBaoKhach';
 import { dongXuatCan, xuatDanhSach } from '../utils/xuatCan';
 import ZaloShareModal from '../components/ZaloShareModal';
 import { useLaDienThoai } from '../utils/useLaDienThoai';
+import { useChamHaiLan } from '../utils/useChamHaiLan';
 import { parseBangCon, joinBangCon, validateTagName, doiTenTrongBangCon } from '../utils/conTagState';
 import { doiViTri } from '../utils/doiViTri';
 import { maCanTrucMatch, maCanTangInRange, normalizeTruc, tangToNumber, numberToTang, parseMaCan } from '../utils/maCan';
@@ -342,6 +343,8 @@ function QuyCanThueInner({ overrideUserId, overrideRole, isViewAs = false } = {}
   const [keoThe, setKeoThe] = useState(null);   // chỉ số thẻ đang cầm
   const [tagMenuFor, setTagMenuFor] = useState(null); // item đang mở popover gắn tag
   const dt = useLaDienThoai();   // điện thoại -> thanh công cụ gọn, vuốt ngang
+  // Chạm 2 lần vào một dòng căn = mở bảng sửa (như bảng Khách), khỏi phải nhắm nút ✎ nhỏ.
+  const chamHaiLan = useChamHaiLan();
   const [zaloFor, setZaloFor] = useState(null);   // căn đang gửi sang Zalo qua bảng chia sẻ
   const [chonMode, setChonMode] = useState(false);       // bật cột tích chọn
   // MẢNG chứ không phải Set: thứ tự tick là thứ tự xuất ra, nên phải giữ được thứ tự.
@@ -1421,7 +1424,9 @@ function QuyCanThueInner({ overrideUserId, overrideRole, isViewAs = false } = {}
                     const maCanWhiteText = !isStatus && mau; // chữ trắng khi có màu user
                     const isPaused = !!cellOnlyBg; // ô Mã Căn có màu đậm -> chữ trắng + bo góc
                     return (
-                    <tr key={item._rowIndex} id={`ct-row-${item.Ma_Can}`} className="ct-row" style={st.tr}>
+                    <tr key={item._rowIndex} id={`ct-row-${item.Ma_Can}`} className="ct-row" style={st.tr}
+                      onClick={canEdit ? chamHaiLan(item._rowIndex, () => openEdit(item)) : undefined}
+                      title={canEdit ? 'Chạm 2 lần để sửa' : undefined}>
                       {chonMode && (
                         <td style={{...st.td, textAlign:'center', background: rowBg}}>
                           {/* Hiện SỐ THỨ TỰ tick chứ không phải dấu tick: danh sách xuất ra
@@ -1459,7 +1464,7 @@ function QuyCanThueInner({ overrideUserId, overrideRole, isViewAs = false } = {}
                       <td style={{...st.td, textAlign:'center', fontSize:12, background: isSoonMoveIn(item.Thoi_Gian_Vao) ? 'rgba(34, 211, 238, 0.20)' : undefined}}>{item.Thoi_Gian_Vao}</td>
                       <td style={{...st.td, textAlign:'center', whiteSpace:'normal', wordBreak:'break-word', fontSize:12, background: rowBg}}>{item.Ten_Chu}</td>
                       <td style={{...st.td, textAlign:'center', whiteSpace:'normal', wordBreak:'break-word', fontSize:12, background: rowBg}}>{item.Lien_He}</td>
-                      <td style={{...st.td, textAlign:'center', cursor:'pointer', background: rowBg}}
+                      <td style={{...st.td, textAlign:'center', cursor:'pointer', background: rowBg}} data-bo-cham
                         onClick={() => {
                           const urls = item.Hinh_Anh ? item.Hinh_Anh.split(',').map(u=>u.trim()).filter(Boolean) : [];
                           setLightbox({ urls: sortMedia(urls), index: 0, maCan: item.Ma_Can || 'media', layout: item.Layout || '', defaultTab: urls.length ? 'anh' : 'matbang' });
@@ -1467,7 +1472,7 @@ function QuyCanThueInner({ overrideUserId, overrideRole, isViewAs = false } = {}
                       ><ThumbCell value={item.Hinh_Anh} /></td>
                       {viewingCon && (<>
                       {/* Layout: mặt bằng riêng của căn. Bấm vào mở thẳng tab Mặt bằng. */}
-                      <td style={{...st.td, textAlign:'center', cursor:'pointer', background: rowBg}}
+                      <td style={{...st.td, textAlign:'center', cursor:'pointer', background: rowBg}} data-bo-cham
                         onClick={() => {
                           const urls = item.Hinh_Anh ? item.Hinh_Anh.split(',').map(u=>u.trim()).filter(Boolean) : [];
                           setLightbox({ urls: sortMedia(urls), index: 0, maCan: item.Ma_Can || 'media', layout: item.Layout || '', defaultTab: 'matbang' });

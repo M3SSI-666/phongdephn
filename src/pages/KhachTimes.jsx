@@ -5,6 +5,7 @@ import { C } from '../utils/theme';
 import { fetchKhachTimes, postKhachTimes, fetchKhachTimesKhu, postKhachTimesKhu, fetchTasks, postTask } from '../utils/api';
 import { sapXepTask, keoTask, thuTuTiepTheo } from '../utils/taskOrder';
 import { useGiuDeKeo, CAM_UNG } from '../utils/useGiuDeKeo';
+import { useChamHaiLan } from '../utils/useChamHaiLan';
 import KhungNgang, { NutXemNgang } from '../components/KhungNgang';
 import { useLaDienThoai } from '../utils/useLaDienThoai';
 // Dùng lại nguyên validator của thẻ bảng con bên Quỹ Căn (đã có unit test ở
@@ -947,20 +948,9 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
     setModalOpen(true);
   };
 
-  // Chạm 2 lần (≤ 400ms) vào cùng một dòng khách = mở bảng sửa của khách đó. Bỏ qua cú
-  // chạm vào ô chọn trạng thái / nút / ô nhập trong dòng — những thứ đó giữ việc riêng.
-  const lanChamKhachRef = useRef({ khoa: null, luc: 0 });
-  const chamDeSuaKhach = (item) => (e) => {
-    if (e.target.closest?.('select, button, input, textarea, a')) return;
-    const truoc = lanChamKhachRef.current;
-    const nay = Date.now();
-    if (truoc.khoa === item._rowIndex && nay - truoc.luc < 400) {
-      lanChamKhachRef.current = { khoa: null, luc: 0 };
-      openEdit(item);
-    } else {
-      lanChamKhachRef.current = { khoa: item._rowIndex, luc: nay };
-    }
-  };
+  // Chạm 2 lần vào cùng một dòng khách = mở bảng sửa của khách đó (bỏ qua cú chạm vào
+  // ô chọn trạng thái / nút trong dòng).
+  const chamHaiLan = useChamHaiLan();
 
   const openEdit = (item) => {
     setEditItem(item);
@@ -1489,7 +1479,7 @@ function KhachTimesInner({ showHeader, overrideUserId, overrideRole, isViewAs = 
                       className={'kt-row' + (dragRowIndex != null && dragOverIndex === item._rowIndex && dragRowIndex !== item._rowIndex ? ' kt-cho-tha' : '')}
                       data-kt-row={item._rowIndex}
                       title="Chạm 2 lần để sửa"
-                      onClick={chamDeSuaKhach(item)}
+                      onClick={chamHaiLan(item._rowIndex, () => openEdit(item))}
                       style={{
                         ...s.tr,
                         ...(dragRowIndex === item._rowIndex ? { opacity: 0.55, outline: `2px solid ${C.primary}`, outlineOffset: -2 } : {}),
