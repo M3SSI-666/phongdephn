@@ -268,6 +268,11 @@ function QuyCanBanInner({
   const [saving, setSaving]         = useState(false);
   const [importLog, setImportLog]   = useState(() => { try { return JSON.parse(localStorage.getItem(importLogKey) || '[]'); } catch { return []; } });
   const [error, setError]           = useState('');
+  // Khoá sắp xếp trong từng tòa: 'dt' (diện tích, mặc định) hoặc 'tr' (Tr/m²). Chọn bằng ngôi
+  // sao ở tiêu đề 2 cột đó, luôn đúng một sao sáng. Nhớ trên máy, riêng từng bảng.
+  const khoaSapXep = `sapXep_${moduleKey}`;
+  const [sapTheo, setSapTheo]       = useState(() => { try { return localStorage.getItem(khoaSapXep) === 'tr' ? 'tr' : 'dt'; } catch { return 'dt'; } });
+  const doiSapXep = (k) => { setSapTheo(k); try { localStorage.setItem(khoaSapXep, k); } catch { /* chế độ ẩn danh */ } };
   const [aiQuery, setAiQuery]       = useState('');
   const [aiFilter, setAiFilter]     = useState(null);
   const [aiSearching, setAiSearching] = useState(false);
@@ -705,7 +710,9 @@ function QuyCanBanInner({
       // DIỆN TÍCH bé -> lớn trước; cùng diện tích thì căn rẻ hơn (Tr/m² thấp) lên trên.
       // Số phòng ngủ không còn là khoá sắp xếp: cùng diện tích thì thiết kế gần như
       // giống nhau, mà xét nó trước giá là đẩy căn đắt lên trên căn rẻ.
-      arr.sort((a, b) => cmp(dtSort(a), dtSort(b)) || cmp(trSort(a), trSort(b)));
+      // Bật sao ở cột Tr/m² thì đảo hai khoá: Tr/m² thấp -> cao trước, bằng nhau mới xét DT.
+      const [k1, k2] = sapTheo === 'tr' ? [trSort, dtSort] : [dtSort, trSort];
+      arr.sort((a, b) => cmp(k1(a), k1(b)) || cmp(k2(a), k2(b)));
     });
     return entries.sort(([a],[b]) => {
       const ia = TOA_ORDER.indexOf(a);
@@ -715,7 +722,7 @@ function QuyCanBanInner({
       if (ib === -1) return -1;
       return ia - ib;
     });
-  }, [filtered, aiFilter]);
+  }, [filtered, aiFilter, sapTheo]);
 
   // Đúng những căn đang hiện trên bảng, theo đúng thứ tự đó. Không dùng `filtered`:
   // bảng vẽ theo `grouped` (đã gom theo tòa và sắp lại), và chế độ Top N còn cắt bớt
@@ -1406,7 +1413,19 @@ function QuyCanBanInner({
           <table style={st.table}>
             <thead>
               <tr>
-                {headers.map((h,i) => <th key={h||`h${i}`} style={{...st.th, width:colWidths[i], minWidth:colWidths[i], maxWidth:colWidths[i]}}>{h}</th>)}
+                {headers.map((h,i) => {
+                  const sap = h === 'DT' ? 'dt' : h === 'Tr/m²' ? 'tr' : null;   // 2 cột có sao ưu tiên
+                  const sang = sap === sapTheo;
+                  return (
+                    <th key={h||`h${i}`}
+                      onClick={sap ? () => doiSapXep(sap) : undefined}
+                      title={sap ? (sang ? `Đang ưu tiên xếp theo ${h}` : `Bấm để ưu tiên xếp theo ${h}`) : undefined}
+                      style={{...st.th, width:colWidths[i], minWidth:colWidths[i], maxWidth:colWidths[i], cursor: sap ? 'pointer' : undefined}}>
+                      {h}
+                      {sap && <span style={{ marginLeft:4, fontSize:15, lineHeight:1, color: sang ? '#facc15' : '#4a5168' }}>★</span>}
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody>
